@@ -21,14 +21,14 @@ from bring_the_receipts.models import (
 )
 
 RULES = [
-    "suppliers.csv has every approved supplier, with its only approved bank account.",
-    "invoices.csv has every invoice received for this month. Before it, nothing was pending.",
+    "The list of suppliers has every approved supplier, with its only approved bank account.",
+    "The case has every invoice received for this month. Before it, nothing was pending.",
     "Every invoice has the number of its order, and each order is invoiced only once.",
-    "credit_notes.csv has every credit note received. Its money comes back to the bank.",
-    "bank.csv has every movement from first_day to statement_end. Cite each one by its "
-    "operation_number.",
-    "In bank.csv, account is the other side of the movement: who receives the money if the "
-    "amount is negative, and who sends it if the amount is positive.",
+    "The case has every credit note received. Its money comes back to the bank.",
+    "The bank statement has every movement from first_day to statement_end. Cite each one by its "
+    "operation number.",
+    "In the bank statement, the account is the other side of the movement: who receives the "
+    "money if the amount is negative, and who sends it if the amount is positive.",
     "Every payment needs an invoice, except the movements in no_invoice_needed.",
     "These are never an error: the sales, the wages and the bank fees of no_invoice_needed, and "
     "the day of any movement, such as a weekend, the next month or after the due date.",

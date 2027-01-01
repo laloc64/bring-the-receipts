@@ -34,12 +34,14 @@ from bring_the_receipts.reviewer import has_swapped_digits, review
 from bring_the_receipts.rng import Rng
 
 # Add 1 if the same seed gives different files: the revealed cases are created again to check them.
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 
 MAX_ATTEMPTS = 50
 FIRST_MONTH, MONTHS = 2025 * 12, 24
 STATEMENT_END_DAY = 20  # Of the next month
 LAST_ISSUE_DAY = 24  # Leaves some working days to pay within the month
+# Whatever the day of issue, 15 days end before the statement does, and 60 days end after it.
+PAYMENT_TERMS = [15, 30, 45, 60]
 BANK_NAME_LENGTH = 18
 MENTION_PERCENT = 40
 MIN_DIFFERENCE = Decimal(9)
@@ -69,6 +71,7 @@ ONE_PER_SUPPLIER = {
     ErrorType.PAYMENT_WITHOUT_INVOICE,
     ErrorType.UNPAID_INVOICE,
     TrapType.SPLIT_PAYMENT,
+    TrapType.NOT_DUE_YET,
 }
 
 
@@ -207,16 +210,17 @@ class Builder:
             tax_id, account = self.take(self.free_tax_ids), self.take(self.free_accounts)
             self.suppliers.append(DraftSupplier(name, catalog, tax_id, account))
 
-    def add_invoice(self, supplier: DraftSupplier, overdue=False, late=False) -> DraftInvoice:
-        """``overdue``: due before the end of the statement, because the error needs it as proof.
-
-        ``late``: due well after the month.
-        """
+    def add_invoice(
+        self,
+        supplier: DraftSupplier,
+        earliest_due: date = date.min,
+        latest_due: date = date.max,
+    ) -> DraftInvoice:
+        """The limits change only the payment term: the day of issue would be a clue."""
         rng = self.rng
-        issued = self.first_day.replace(day=rng.integer(10 if late else 1, LAST_ISSUE_DAY))
-        due = issued + timedelta(days=30 if late else rng.choice([15, 30]))
-        if overdue and due > self.statement_end:
-            due = issued + timedelta(days=15)
+        issued = self.first_day.replace(day=rng.integer(1, LAST_ISSUE_DAY))
+        dues = [issued + timedelta(days=days) for days in PAYMENT_TERMS]
+        due = rng.choice([day for day in dues if earliest_due <= day <= latest_due])
         lines = []
         for text, low, high in rng.sample(CATALOGS[supplier.catalog], rng.integer(1, 3)):
             quantity, price = rng.integer(1, 12), self.money(low, high)
@@ -321,17 +325,24 @@ class Builder:
 
     def hide_wrong_amount(self, supplier: DraftSupplier) -> None:
         while True:
-            invoice = self.add_invoice(supplier, overdue=True)
-            change = cents(invoice.total * self.rng.integer(3, 25) / 100) + self.money(0, 99)
+            invoice = self.add_invoice(supplier, latest_due=self.statement_end)
+            change = self.part_of(invoice)
             paid = invoice.total + (change if self.rng.chance(50) else -change)
             if change >= MIN_DIFFERENCE and not has_swapped_digits(paid, invoice.total):
                 break
             self.invoices.remove(invoice)
         self.pay_wrong(ErrorType.WRONG_AMOUNT, invoice, paid)
 
+    def part_of(self, invoice: DraftInvoice) -> Decimal:
+        """What a wrong payment adds or lacks, and what an invoice that is not due still owes.
+
+        Both use it so that only the due date tells them apart.
+        """
+        return cents(invoice.total * self.rng.integer(3, 25) / 100) + self.money(0, 99)
+
     def hide_swapped_digits(self, supplier: DraftSupplier) -> None:
         while True:
-            invoice = self.add_invoice(supplier, overdue=True)
+            invoice = self.add_invoice(supplier, latest_due=self.statement_end)
             digits = str(invoice.total).replace(".", "")
             options = []
             for i in range(len(digits) - 1):
@@ -362,7 +373,7 @@ class Builder:
         self.error(ErrorType.PAYMENT_WITHOUT_INVOICE, [payment], [payment], payment.amount)
 
     def hide_unpaid_invoice(self, supplier: DraftSupplier) -> None:
-        invoice = self.add_invoice(supplier, overdue=True)
+        invoice = self.add_invoice(supplier, latest_due=self.statement_end)
         self.error(ErrorType.UNPAID_INVOICE, [invoice], [invoice], invoice.total)
 
     def hide_different_bank_account(self, supplier: DraftSupplier) -> None:
@@ -447,10 +458,24 @@ class Builder:
         return [invoice, payment, note, refund]
 
     def hide_next_month_payment(self, supplier: DraftSupplier) -> list[Draft]:
-        invoice = self.add_invoice(supplier, late=True)
         first = self.last_day + timedelta(days=1)
+        # A week always has a working day.
+        invoice = self.add_invoice(supplier, earliest_due=self.last_day + timedelta(days=7))
         day = self.workday(first, min(invoice.due, self.statement_end))
         return [invoice, self.pay(invoice, day=day)]
+
+    def hide_not_due_yet(self, supplier: DraftSupplier) -> list[Draft]:
+        not_due = self.statement_end + timedelta(days=1)
+        if self.rng.chance(50):
+            return [self.add_invoice(supplier, earliest_due=not_due)]
+        while True:
+            invoice = self.add_invoice(supplier, earliest_due=not_due)
+            owed = self.part_of(invoice)
+            paid = invoice.total - owed
+            if owed >= MIN_DIFFERENCE and not has_swapped_digits(paid, invoice.total):
+                # Without the number of the invoice, it could be a payment for something else.
+                return [invoice, self.pay(invoice, amount=paid, mention=True)]
+            self.invoices.remove(invoice)
 
     # The whole case
 

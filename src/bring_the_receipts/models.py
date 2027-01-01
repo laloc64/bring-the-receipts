@@ -39,6 +39,7 @@ class TrapType(StrEnum):
     SPLIT_PAYMENT = "split_payment"
     REFUND = "refund"
     NEXT_MONTH_PAYMENT = "next_month_payment"
+    NOT_DUE_YET = "not_due_yet"
 
 
 # Other types that are also a right answer for the same error.

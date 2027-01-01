@@ -87,6 +87,35 @@ def test_only_the_order_tells_a_duplicate_invoice_from_two_purchases(batch):
             assert same_order == (finding.type is ErrorType.DUPLICATE_INVOICE)
 
 
+def test_only_the_due_date_tells_an_unpaid_invoice_from_one_that_is_not_due():
+    issued, terms, parts = defaultdict(list), Counter(), Counter()
+    for seed in range(600):
+        case, answers = (made := generate(f"due {seed}", Size.SMALL, "small-0")).case, made.answers
+        invoices = {invoice.number: invoice for invoice in case.invoices}
+        bank = {movement.operation_number: movement for movement in case.bank}
+        terms.update((i.due_date - i.issue_date).days for i in case.invoices)
+        for finding in (*answers.errors, *answers.traps):
+            if finding.type not in (ErrorType.UNPAID_INVOICE, TrapType.NOT_DUE_YET):
+                continue
+            (number,) = invoices_of(finding)
+            invoice = invoices[number]
+            not_due = finding.type is TrapType.NOT_DUE_YET
+            assert (invoice.due_date > case.statement_end) == not_due
+            issued[finding.type].append(invoice.issue_date.day)
+            paid = [bank[ref.id] for ref in finding.proof if ref.kind is DocumentKind.BANK]
+            if not_due:
+                parts[len(paid)] += 1
+            for movement in paid:
+                assert movement.description == f"TRF INV {number}"
+                assert 0 < -movement.amount < invoice.total
+    assert set(terms) == {15, 30, 45, 60}
+    assert set(parts) == {0, 1}
+    for days in issued.values():
+        assert len(days) > 100
+        assert Decimal(10) < Decimal(sum(days)) / len(days) < Decimal(15)
+        assert min(days) <= 3 and max(days) >= 22
+
+
 def test_sales_wages_and_fees_are_never_in_an_error_or_a_trap(batch):
     for made in batch[2]:
         usual = {rule.account for rule in made.case.no_invoice_needed}

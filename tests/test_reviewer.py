@@ -176,12 +176,6 @@ def test_unpaid_invoice():
     assert check([invoice("AP-1", due="04-20")], []) == ({expected}, set())
 
 
-def test_an_invoice_that_is_not_due_yet_is_not_an_error():
-    not_due = invoice("AP-1", due="04-21")
-    assert check([not_due], []) == (set(), set())
-    assert check([not_due], [moved("03-10", "TRF INV AP-1", "-500.00")]) == (set(), set())
-
-
 @pytest.mark.parametrize("printed", [PAPER.bank_account, UNKNOWN])
 @pytest.mark.parametrize("text", ["TRF INV AP-1", "TRF ACORN PAPER"])
 def test_different_bank_account(printed, text):
@@ -270,6 +264,25 @@ def test_next_month_payment():
     trap = Trap(TrapType.NEXT_MONTH_PAYMENT, refs("invoice:AP-1", "bank:OP-101"))
     bank = [moved("04-14", "TRF ACORN PAPER", "-1320.00")]
     assert check([invoice("AP-1", issued="03-16", due="04-15")], bank) == (set(), {trap})
+
+
+def test_not_due_yet():
+    """The statement ends on April 20: one day decides if it is a trap or an error."""
+    part = [moved("03-10", "TRF INV AP-1", "-1250.50")]
+    for bank, proof, kind in (
+        ([], ["invoice:AP-1"], ErrorType.UNPAID_INVOICE),
+        (part, ["invoice:AP-1", "bank:OP-101"], ErrorType.WRONG_AMOUNT),
+    ):
+        trap = Trap(TrapType.NOT_DUE_YET, refs(*proof))
+        assert check([invoice("AP-1", due="04-21")], bank) == (set(), {trap})
+        errors, traps = check([invoice("AP-1", due="04-20")], bank)
+        assert {found.type for found in errors} == {kind} and not traps
+
+
+def test_paying_too_much_is_an_error_even_before_the_due_date():
+    bank = [moved("03-10", "TRF INV AP-1", "-1400.00")]
+    errors, traps = check([invoice("AP-1", due="04-21")], bank)
+    assert {found.type for found in errors} == {ErrorType.WRONG_AMOUNT} and not traps
 
 
 @pytest.mark.parametrize("when", ["03-08", "03-25", "04-14"])

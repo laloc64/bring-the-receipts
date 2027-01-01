@@ -20,7 +20,7 @@ Code, tests and docs are written in English. The project is `bring-the-receipts`
 - The generator hides everything in drafts, and `finish` sorts and numbers them at the end: invoices, orders and bank operations. Nothing in the case can say where an error is, how many there are, or if the case is `--clean`.
 - `RULES` in `documents.py` is the law of the game: each order is invoiced only once, and sales, wages, bank fees and the day of a movement are never an error. The reviewer never accuses what the rules allow. If a rule changes, change both.
 - The trap of two equal purchases and the error of a duplicate invoice come from the same function, `add_equal_invoices`. Only the order number tells them apart: never add another difference.
-- `ONE_PER_SUPPLIER` in `generator.py` and the option `overdue` of `add_invoice` avoid cases with two valid explanations. A payment of a wrong amount always names its invoice: without it, it could be for something else.
+- `ONE_PER_SUPPLIER` in `generator.py` and the limits of the due date in `add_invoice` avoid cases with two valid explanations. Those limits change the payment term, never the day of issue: it would be a clue. A payment of a wrong amount always names its invoice: without it, it could be for something else.
 - `tests/test_reviewer.py` uses documents written by hand, never generated: otherwise, the generator and the reviewer could share a mistake.
 - The seal is the SHA-256 of `salt.txt` followed by `answers.json`. `answers.json` has the SHA-256 of each document, but not of `seal.txt`, because the seal depends on it.
 - `verify` never reads `private/`.

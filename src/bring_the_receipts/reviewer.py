@@ -184,6 +184,10 @@ def _match(payments: list[Payment], accounts: list[Account]) -> list[Payment]:
     return left
 
 
+def _is_overdue(invoice: Invoice, case: Case) -> bool:
+    return invoice.due_date <= case.statement_end
+
+
 def _invoice_errors(account: Account, case: Case) -> list[Error]:
     errors = []
     invoice, me = account.invoice, account.ref
@@ -213,7 +217,7 @@ def _invoice_errors(account: Account, case: Case) -> list[Error]:
         proof = {me} | payments | repeated
         found(ErrorType.DUPLICATE_PAYMENT, proof, proof, extra)
 
-    overdue = invoice.due_date <= case.statement_end
+    overdue = _is_overdue(invoice, case)
     if not payments:
         if overdue:
             found(ErrorType.UNPAID_INVOICE, {me}, {me}, invoice.total)
@@ -254,6 +258,11 @@ def _traps(accounts: list[Account], refunds: list[Payment], case: Case) -> list[
         dates = [payment.movement.date for payment in account.payments]
         if case.last_day < max(dates) <= account.invoice.due_date:
             found(TrapType.NEXT_MONTH_PAYMENT, account.ref, *refs)
+
+    for account in accounts:
+        if account.outstanding > ZERO and not _is_overdue(account.invoice, case):
+            refs = [payment.ref for payment in account.payments]
+            found(TrapType.NOT_DUE_YET, account.ref, *refs)
 
     # Their orders are different, so two equal invoices are two purchases.
     for a, b in combinations(settled, 2):

@@ -17,7 +17,13 @@ KNOWN = {
         (Size.SMALL, True): "371b9be9802646268ba907d0e90ba8a87870f6163d4fe95afb153a3123088141",
         (Size.LARGE, False): "57f741b4b49d573a92ce8779fbbe2d61888afa5a06db59df0e92997172cab6f0",
         (Size.LARGE, True): "1589c0effb23689a1202dea6390a3cddc756e627d3095fb0c4d0fa2a0fa586de",
-    }
+    },
+    2: {
+        (Size.SMALL, False): "0ce37d294f8ad049349a5c1dd4ab510d9d85cb3a5545ccab0cbc13954ae14b06",
+        (Size.SMALL, True): "7014dba8afffb9e50ae3087e851808f295857f2d2e0987e494cd86fb143c79fd",
+        (Size.LARGE, False): "ec028ef0f9ae37c4f2c66bb4c82de197c3112ba3f7c9e7c728f38f9818fffc97",
+        (Size.LARGE, True): "164b325c475d6a37ee3ef913612e2e4988a713f6749d8e85f3ae64517a0f0faf",
+    },
 }
 
 
@@ -130,6 +136,7 @@ def test_a_case_says_what_is_never_an_error(tmp_path, sealed):
     about = json.loads((tmp_path / "cases" / sealed / "case.json").read_bytes())
     rules = " ".join(about["rules"])
     assert "each order is invoiced only once" in rules
+    assert ".csv" not in rules  # The documents can have other formats
     (never,) = (rule for rule in about["rules"] if "never an error" in rule)
     assert all(word in never for word in ("sales", "wages", "bank fees", "day of any movement"))
     assert len(about["error_types"]) == 9

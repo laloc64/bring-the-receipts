@@ -43,7 +43,7 @@ The bank statement is like a real one: it does not say which invoice each paymen
 | An invoice paid twice | An invoice paid in two parts |
 | An amount that is not the total | A refund, with its credit note |
 | Two digits swapped | A payment in the next month, before the due date |
-| A payment without an invoice | |
+| A payment without an invoice | An invoice with no payment, or paid only in part, that is not due yet |
 | An overdue invoice without a payment | |
 | A bank account that is not the approved one | |
 | A supplier with almost the name of another | |
