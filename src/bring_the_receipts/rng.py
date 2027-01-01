@@ -40,6 +40,10 @@ class Rng:
     def choice(self, options: Sequence[T]) -> T:
         return options[self.integer(0, len(options) - 1)]
 
+    def bytes(self, count: int) -> bytes:
+        """Many bytes at once, for the noise of an image."""
+        return hashlib.shake_256(self._next().to_bytes(8, "big") + self._key).digest(count)
+
     def shuffle(self, items: MutableSequence[T]) -> None:
         for i in range(len(items) - 1, 0, -1):
             j = self.integer(0, i)

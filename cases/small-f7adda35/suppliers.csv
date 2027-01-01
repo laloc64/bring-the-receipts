@@ -1,0 +1,8 @@
+supplier_id,name,tax_id,bank_account,email
+S01,Brightmoss Cleaning,FAKE-TAX-1150,FAKE-0000-6751,billing@brightmoss.example
+S02,Cobaltree Software,FAKE-TAX-7268,FAKE-0000-7479,billing@cobaltree.example
+S03,Hammersedge Trade,FAKE-TAX-3961,FAKE-0000-1262,billing@hammersedge.example
+S04,Ironthistle Hardware,FAKE-TAX-8394,FAKE-0000-6737,billing@ironthistle.example
+S05,Oakenfjord Furniture,FAKE-TAX-9934,FAKE-0000-9137,billing@oakenfjord.example
+S06,Sudsworth Services,FAKE-TAX-1488,FAKE-0000-5742,billing@sudsworth.example
+S07,Valvestone Plumbing,FAKE-TAX-2754,FAKE-0000-8335,billing@valvestone.example

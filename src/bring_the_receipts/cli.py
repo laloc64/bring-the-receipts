@@ -26,6 +26,9 @@ def _parser() -> argparse.ArgumentParser:
     origin.add_argument("--sealed", action="store_true", help="use a secret random seed")
     new.add_argument("--size", type=Size, choices=list(Size), default=Size.SMALL)
     new.add_argument("--clean", action="store_true", help="hide traps, but no errors")
+    new.add_argument(
+        "--pdf", action="store_true", help="invoices and bank statement in PDF (needs [pdf])"
+    )
 
     for name, text in (
         ("reveal", "publish the answers of a case and check its seal"),
@@ -40,14 +43,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = args.folder
     try:
         if args.command == "new":
-            case_id = store.create(root, args.size, args.seed, clean=args.clean)
+            case_id = store.create(root, args.size, args.seed, clean=args.clean, pdf=args.pdf)
             print(f"Case: {root / store.CASES / case_id}")
             print(f"Its answers are in {store.PRIVATE}/. Do not open them before you play.")
         elif args.command == "reveal":
             print(f"The seal is right. Answers: {store.reveal(root, args.case)}")
         else:
-            store.verify(root, args.case)
+            has_pdf = store.verify(root, args.case)
             print("The seal is right, and the seed creates exactly the same case and answers.")
+            if has_pdf:
+                print("The PDF files are the sealed ones. They were not created again.")
     except store.Problem as problem:
         print(problem, file=sys.stderr)
         return 1

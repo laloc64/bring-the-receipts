@@ -50,6 +50,10 @@ ERROR_TYPES = {
     "wrong_tax": "The tax of the invoice does not match its subtotal and its tax rate.",
 }
 
+# In a case with PDF files, these CSV files are private until the answers are revealed.
+REPLACED_BY_PDF = ("bank.csv", "credit_notes.csv", "invoice_lines.csv", "invoices.csv")
+BANK_PDF = "bank-statement.pdf"
+
 INVOICE_COLUMNS = [
     "invoice_number",
     "order_number",
@@ -178,6 +182,21 @@ def write_case(case: Case) -> dict[str, bytes]:
             ),
         ),
     }
+
+
+def invoice_pdf(position: int) -> str:
+    return f"invoice-{position:03}.pdf"
+
+
+def credit_note_pdf(position: int) -> str:
+    return f"credit-note-{position:03}.pdf"
+
+
+def pdf_names(case: Case) -> set[str]:
+    """The invoices and the credit notes are numbered by date, as they are in the case."""
+    invoices = {invoice_pdf(i) for i in range(1, len(case.invoices) + 1)}
+    notes = {credit_note_pdf(i) for i in range(1, len(case.credit_notes) + 1)}
+    return {BANK_PDF} | invoices | notes
 
 
 def read_case(files: dict[str, bytes]) -> Case:

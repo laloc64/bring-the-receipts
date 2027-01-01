@@ -44,6 +44,26 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
+        run: python -m pip install -e ".[dev,pdf]"
+      - name: Install Tesseract
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr
+          tesseract --version
+      - name: Test
+        run: pytest
+
+  without-pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install without the optional libraries
         run: python -m pip install -e ".[dev]"
       - name: Test
         run: pytest

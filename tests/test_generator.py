@@ -244,10 +244,14 @@ def test_the_random_numbers_are_even():
 
 
 def test_the_code_never_uses_float():
+    """Except to draw: there, the numbers are positions in the page, never amounts."""
     folder = Path(bring_the_receipts.__file__).parent
+    drawing = {"brands.py", "pdf.py", "pdf_check.py", "scan.py"}
     paths = list(folder.rglob("*.py"))
-    assert paths
+    assert drawing < {path.name for path in paths}
     for path in paths:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            assert not (isinstance(node, ast.Constant) and isinstance(node.value, float)), path
-            assert not (isinstance(node, ast.Name) and node.id in ("float", "random")), path
+            assert not (isinstance(node, ast.Name) and node.id == "random"), path
+            if path.name not in drawing:
+                assert not (isinstance(node, ast.Constant) and isinstance(node.value, float)), path
+                assert not (isinstance(node, ast.Name) and node.id == "float"), path

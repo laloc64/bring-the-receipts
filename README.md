@@ -21,6 +21,7 @@ uv run receipts new --seed 42
 | `--size small` | 14 to 18 invoices, 3 or 4 errors and 2 traps (default) |
 | `--size large` | 50 to 60 invoices, 9 to 12 errors of all the types and 4 to 6 traps |
 | `--clean` | Traps, but no errors. Only the answers say so |
+| `--pdf` | The invoices, the credit notes and the bank statement in PDF, like the ones of a real company |
 
 The case is in `cases/`:
 
@@ -34,6 +35,25 @@ The case is in `cases/`:
 | `seal.txt` | The seal of the answers |
 
 The bank statement is like a real one: it does not say which invoice each payment is for, and only some descriptions have its number.
+
+### With PDF files
+
+![Six invoices of a practice case, each one with another layout. Some are scanned.](docs/invoices.jpg)
+
+```
+uv run --extra pdf receipts new --seed 42 --pdf
+```
+
+| File | What it has |
+|---|---|
+| `invoice-001.pdf`, `invoice-002.pdf`... | The invoices, in the order of their dates |
+| `credit-note-001.pdf`... | The credit notes |
+| `bank-statement.pdf` | The bank statement, with several pages |
+| `case.json`, `suppliers.csv`, `seal.txt` | The same as before |
+
+Each supplier has its own logo, colours and layout, always the same. About one of every four invoices is scanned: tilted, with noise, and sometimes with a stamp or a coffee stain.
+
+The CSV files with the data of those documents stay in `private/` until `reveal`. Before a case is saved, the program checks in each PDF that every datum is there, next to its label, and that it can be seen: no text touches another one, a drawing, the edge of the page, a stamp or a stain. The scanned invoices pass this check before they are scanned.
 
 ## Errors and traps
 
@@ -64,7 +84,7 @@ uv run receipts verify small-0123abcd
 
 `reveal` checks the seal and copies the answers and the salt to `revealed/`. It publishes nothing if they do not match.
 
-`verify` is for everyone else. It never reads `private/`. It checks the seal and the SHA-256 of each document, and then creates the case again from its seed to compare it. It needs the same `generator_version` that made the case. On macOS and Linux, you can also check the seal by hand:
+`verify` is for everyone else. It never reads `private/`. It checks the seal and the SHA-256 of each document, and then creates the case again from its seed to compare it. It needs the same `generator_version` that made the case. The PDF files are not created again, because each system compresses them in another way: `verify` checks their names and their SHA-256, and creates again the data and the answers. It does not need the PDF libraries. On macOS and Linux, you can also check the seal by hand:
 
 ```
 cat revealed/small-0123abcd/salt.txt revealed/small-0123abcd/answers.json | sha256sum
@@ -77,18 +97,18 @@ The seal proves that the answers did not change. It does not prove when the case
 
 - Every company, invoice and bank account is invented. The accounts start with `FAKE-`.
 - The cases are simpler than real accounting: one currency, one tax rate, and one approved account per supplier.
-- The documents are CSV files for now.
+- `verify` does not prove that a PDF shows the data of its CSV file. After `reveal`, anyone can compare them.
 
 ## Development
 
 ```
-uv sync --extra dev
+uv sync --extra dev --extra pdf
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest
 ```
 
-The tests never use the network. To stop commits that have a secret or the answers of a case, run `git config core.hooksPath .githooks` once. After changing the dependencies in `pyproject.toml`, run `uv lock`.
+The tests never use the network. If [Tesseract](https://tesseract-ocr.github.io/) is installed, one of them checks that it can read the scanned invoices. `python scripts/make_image.py` creates the image of this page. To stop commits that have a secret or the answers of a case, run `git config core.hooksPath .githooks` once. After changing the dependencies in `pyproject.toml`, run `uv lock`.
 
 ## License
 
