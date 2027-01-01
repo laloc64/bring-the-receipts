@@ -1,0 +1,35 @@
+invoice_number,description,quantity,unit_price,amount
+SS-2302,"Carpet deep clean, per room",11,99.02,1089.22
+SS-2302,Window cleaning,11,218.50,2403.50
+IH-3703,"Safety gloves, pack of 24",11,38.78,426.58
+IH-3703,"Shelf brackets, box of 50",3,31.74,95.22
+IH-3703,Cordless drill,6,126.11,756.66
+VP-2402,Air filter replacement,9,47.37,426.33
+VP-2402,Electrical check,2,113.48,226.96
+VP-2402,"Plumbing repair, per hour",4,80.31,321.24
+BC-8505,"Carpet deep clean, per room",12,151.79,1821.48
+BC-8505,Window cleaning,4,138.55,554.20
+OF-4507,Office chair,5,174.44,872.20
+OF-4507,Desk lamp,6,49.23,295.38
+OF-4511,Desk lamp,5,45.22,226.10
+CS-7004,Setup of new user,2,49.92,99.84
+CS-7004,"Team licence, per seat",4,24.21,96.84
+CS-7004,"Remote support, per hour",9,121.89,1097.01
+VP-2407,Boiler inspection,6,105.57,633.42
+VP-2412,Boiler inspection,7,103.10,721.70
+VP-2412,Air filter replacement,6,34.98,209.88
+SS-2304,"Cleaning supplies, restock",3,63.39,190.17
+SS-2304,"Carpet deep clean, per room",9,156.44,1407.96
+BC-8511,"Cleaning supplies, restock",10,82.38,823.80
+BC-8511,Window cleaning,12,164.66,1975.92
+BC-8511,"Carpet deep clean, per room",12,127.71,1532.52
+HT-8007,"Safety gloves, pack of 24",2,39.07,78.14
+HT-8007,"Shelf brackets, box of 50",5,55.38,276.90
+HT-8007,Work lamp,2,58.38,116.76
+CS-7005,"Cloud backup, monthly",8,139.55,1116.40
+CS-7010,Setup of new user,6,29.98,179.88
+CS-7010,"Team licence, per seat",5,23.50,117.50
+SS-2309,"Carpet deep clean, per room",1,107.65,107.65
+SS-2309,"Cleaning supplies, restock",9,65.94,593.46
+VP-2418,"Plumbing repair, per hour",12,65.88,790.56
+HT-8012,Cordless drill,1,86.03,86.03

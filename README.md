@@ -6,6 +6,17 @@ An accounting detective that cannot accuse without proof. It will compare the in
 
 A case is a month of invented invoices and bank movements, with hidden errors and with traps that only look like errors. Creating one uses no AI and no internet.
 
+## Try a case
+
+[`cases/small-f7adda35`](cases/small-f7adda35) is ready to play, and you do not have to install anything:
+
+1. Read the rules in [`case.json`](cases/small-f7adda35/case.json), and the approved suppliers in [`suppliers.csv`](cases/small-f7adda35/suppliers.csv).
+2. Open the PDF files: compare the invoices and the credit notes with the bank statement.
+3. Write down each error you find, with the documents that prove it. Some things only look like errors.
+4. Only then, compare your list with `answers.json` in [`revealed/small-f7adda35`](revealed/small-f7adda35). **It has all the answers, so do not open it before.**
+
+The seal of this case was pushed in a commit before the one of its answers.
+
 ## Create a case
 
 You need Python 3.11 or later, or [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs it.

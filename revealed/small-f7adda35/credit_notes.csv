@@ -1,0 +1,2 @@
+credit_note_number,supplier_name,invoice_number,issue_date,reason,subtotal,tax,total
+CN-001,Valvestone Plumbing,VP-2407,2025-08-21,Part of the order was cancelled,105.57,8.45,114.02

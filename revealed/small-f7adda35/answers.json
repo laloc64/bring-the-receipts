@@ -1,0 +1,182 @@
+{
+  "case_id": "small-f7adda35",
+  "generator_version": 2,
+  "seed": "3b117489769a1d91f9726d0da3792d5ba7772119dbb0c1bd97df2df1587e02cf",
+  "options": {
+    "size": "small",
+    "clean": false,
+    "sealed": true,
+    "pdf": true
+  },
+  "errors": [
+    {
+      "type": "lookalike_supplier",
+      "also_accepted": [
+        "different_bank_account"
+      ],
+      "proof": [
+        {
+          "document": "bank",
+          "id": "OP-018"
+        },
+        {
+          "document": "invoice",
+          "id": "VP-2418"
+        },
+        {
+          "document": "supplier",
+          "id": "S07"
+        }
+      ],
+      "point_at_any_of": [
+        {
+          "document": "bank",
+          "id": "OP-018"
+        },
+        {
+          "document": "invoice",
+          "id": "VP-2418"
+        }
+      ],
+      "money_at_stake": "853.80"
+    },
+    {
+      "type": "payment_without_invoice",
+      "also_accepted": [],
+      "proof": [
+        {
+          "document": "bank",
+          "id": "OP-006"
+        }
+      ],
+      "point_at_any_of": [
+        {
+          "document": "bank",
+          "id": "OP-006"
+        }
+      ],
+      "money_at_stake": "1327.56"
+    },
+    {
+      "type": "swapped_digits",
+      "also_accepted": [
+        "wrong_amount"
+      ],
+      "proof": [
+        {
+          "document": "bank",
+          "id": "OP-013"
+        },
+        {
+          "document": "invoice",
+          "id": "SS-2304"
+        }
+      ],
+      "point_at_any_of": [
+        {
+          "document": "bank",
+          "id": "OP-013"
+        },
+        {
+          "document": "invoice",
+          "id": "SS-2304"
+        }
+      ],
+      "money_at_stake": "450.00"
+    },
+    {
+      "type": "wrong_amount",
+      "also_accepted": [],
+      "proof": [
+        {
+          "document": "bank",
+          "id": "OP-025"
+        },
+        {
+          "document": "invoice",
+          "id": "CS-7010"
+        }
+      ],
+      "point_at_any_of": [
+        {
+          "document": "bank",
+          "id": "OP-025"
+        },
+        {
+          "document": "invoice",
+          "id": "CS-7010"
+        }
+      ],
+      "money_at_stake": "13.11"
+    }
+  ],
+  "traps": [
+    {
+      "type": "refund",
+      "proof": [
+        {
+          "document": "bank",
+          "id": "OP-009"
+        },
+        {
+          "document": "bank",
+          "id": "OP-014"
+        },
+        {
+          "document": "credit_note",
+          "id": "CN-001"
+        },
+        {
+          "document": "invoice",
+          "id": "VP-2407"
+        }
+      ]
+    },
+    {
+      "type": "split_payment",
+      "proof": [
+        {
+          "document": "bank",
+          "id": "OP-004"
+        },
+        {
+          "document": "bank",
+          "id": "OP-023"
+        },
+        {
+          "document": "invoice",
+          "id": "IH-3703"
+        }
+      ]
+    }
+  ],
+  "documents_sha256": {
+    "bank-statement.pdf": "46c4a37b7a6500b175f81ff52732bac54ee724b139c4df0a8d6ef2927b384168",
+    "case.json": "b65ae0b37244bdf3c76ad5dcbb0ad9c9d2df6d1deee5057714f63a9ba4414e65",
+    "credit-note-001.pdf": "e685c8fbb325c1e893afafa542edf40056dd593e37438caa6b520d5a15d2aac0",
+    "invoice-001.pdf": "47b56ba6c35bad06f4dc09de2b8f40ca3d396f50f08ac6810189c47d7c03e18c",
+    "invoice-002.pdf": "4b4e281c455dc2c7ddd5c50b316a916a434afd0786b0c35afd54af0cdf1a47c3",
+    "invoice-003.pdf": "685a1ce7b7d24aecbbc89f7e029cb0667495fd462871e18cbae674cd115fc452",
+    "invoice-004.pdf": "e1f1b6e162855e9baf9148a668883fcba11e6ce6241fe84ca67253cfb5a0ce44",
+    "invoice-005.pdf": "857693713e5ca49c972966c60313995dc67d035f845950c504510762194c3a6e",
+    "invoice-006.pdf": "9a9e530eec98a5fbf71ac594d918f254daf4ba3e50d875b2c8dadff23bc52aa6",
+    "invoice-007.pdf": "c85643a29fcd6672ea0d52c90ae1dc6afdf5bc207cb53d20977d0b3e3060a82f",
+    "invoice-008.pdf": "b6ef084cd4d63bd5d1aed41815d66d1b0cd4bb14410d41f2c954880e99525a9d",
+    "invoice-009.pdf": "b36a482f52307c2395adaa21a0c1112acc8422759d737c830b296b7cb2804566",
+    "invoice-010.pdf": "349c9cfeacf22596b52c9ad774a0d45996e0fc309f41145185f191058430a317",
+    "invoice-011.pdf": "d01d62df432488e0d22fd262f9760ed577f709d7bee1b684b1cfd08fa412a44e",
+    "invoice-012.pdf": "e1c4a71d34e9d04963f5eca0f1e51a69a7ab5b856ef210519ce48b7c919288de",
+    "invoice-013.pdf": "e14b58f2705c9c6821ec460bbab2a4f94ee4e5d3b834ad2fe1ee10ef7bc978dc",
+    "invoice-014.pdf": "5681161fc775f48cbcfc15f6ea638c84ff3ec1a731e40f8abb1075aa77fde592",
+    "invoice-015.pdf": "0d80a682f577f479443daae3d6f31f4d17c99d91989857c7726f83a38547a2a2",
+    "invoice-016.pdf": "2612daf6c2c43820968cd2f79763039b210c434668173e28983c666598560b5f",
+    "invoice-017.pdf": "939689f01b244bce963268a68661be788a0337eff73a68b18b7597ec2423bff1",
+    "suppliers.csv": "decd54b6d4e5d47eb78aaff92f20ebd32696291eb2290f876a25173561a1db01"
+  },
+  "private_sha256": {
+    "bank.csv": "db4cc6ef43a5922fdf87a77138b7d791cee39dcb3f2fd1a9288cd61ed9724414",
+    "credit_notes.csv": "6248e7430557f4d80c3f2762e10254c525397eb7a9f9266f0209c6469f94e664",
+    "invoice_lines.csv": "65adba43ea71ef1efb3f6a109eed89e7b341ca9221fc2cdbc2e17d827485f944",
+    "invoices.csv": "51b96e9baf9ec58258165d807f0acb3eb5dd10cb923ffe9258c3046244bc3bad"
+  }
+}
