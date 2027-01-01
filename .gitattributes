@@ -1,0 +1,5 @@
+# Git for Windows changes the line endings of the text files. That breaks the PDF files, which can look
+# like text, and the pre-commit hook.
+* text=auto eol=lf
+*.pdf binary
+*.png binary

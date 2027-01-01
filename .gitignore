@@ -1,0 +1,13 @@
+# The answers of the cases. "receipts reveal" publishes them in revealed/
+private/
+.env
+.env.*
+secrets.toml
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/

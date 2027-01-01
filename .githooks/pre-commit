@@ -1,0 +1,24 @@
+#!/bin/sh
+# Stop a commit that has a secret or the answers of a case.
+# Turn it on once: git config core.hooksPath .githooks
+# It reads what is going to be committed, not the files on disk, and never prints a key.
+
+answers=$(git diff --cached --name-only --diff-filter=ACMR | grep -i -E '(^|/)"?private/')
+files=$(git diff --cached --name-only --diff-filter=ACMR |
+    grep -E '(^|/)(\.env(\..*)?|secrets\.toml)$')
+keys=$(git grep --cached --name-only --text -E -e 'sk-ant-[a-z0-9]+-[A-Za-z0-9_-]{20,}')
+
+if [ -n "$answers$files$keys" ]; then
+    echo "Commit stopped: these files are secret, have an API key or are the answers of a case." >&2
+    printf '%s\n' "$answers" "$files" "$keys" | sort -u | sed '/^$/d; s/^/  /' >&2
+    echo "Take them out with: git restore --staged FILE" >&2
+    exit 1
+fi
+
+# gitleaks is optional. It also finds the keys of other services.
+if command -v gitleaks >/dev/null 2>&1; then
+    gitleaks git --pre-commit --staged --redact --no-banner --log-level warn || {
+        echo "Commit stopped: gitleaks found a secret." >&2
+        exit 1
+    }
+fi
