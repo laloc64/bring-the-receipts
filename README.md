@@ -1,8 +1,10 @@
 # bring-the-receipts
 
-An accounting detective that cannot accuse without proof. It compares the invoices of a company with the payments of its bank and finds the errors.
+An accounting detective that cannot accuse without proof. It will compare the invoices of a company with the payments of its bank and find the errors.
 
-This first step creates the cases: a month of invented invoices and bank movements, with hidden errors and with traps that only look like errors. It uses no AI and no internet. The detective and the game come later.
+> **Under construction.** Today you can create cases, seal their answers, reveal them and verify them. The detective and the game do not exist yet.
+
+A case is a month of invented invoices and bank movements, with hidden errors and with traps that only look like errors. Creating one uses no AI and no internet.
 
 ## Create a case
 
