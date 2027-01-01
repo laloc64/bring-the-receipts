@@ -2,6 +2,9 @@
 
 It gets a ``Case``, which has nothing that the player cannot see. The generator uses it to prove
 that the documents are enough: a case is good only if this finds exactly what was hidden.
+
+It has two steps: ``reconcile`` puts each movement next to what explains it, and ``find`` looks for
+errors and traps there. The judge uses both, so the rules are written only once.
 """
 
 from __future__ import annotations
@@ -45,14 +48,23 @@ class Payment:
 
 
 @dataclass
+class Credit:
+    """A credit note, with the movement that brings its money back."""
+
+    note: CreditNote
+    refund: Payment | None
+
+
+@dataclass
 class Account:
-    """An invoice with the payments that belong to it."""
+    """An invoice with the payments and the credit notes that belong to it."""
 
     invoice: Invoice
     supplier: Supplier | None  # The approved supplier with exactly this name
     lookalike_of: Supplier | None
     payments: list[Payment] = field(default_factory=list)
     repeated: list[Payment] = field(default_factory=list)
+    credits: list[Credit] = field(default_factory=list)
 
     @property
     def ref(self) -> Ref:
@@ -70,11 +82,37 @@ class Account:
     def right_account(self) -> str:
         return self.supplier.bank_account if self.supplier else self.invoice.bank_account
 
+    @property
+    def other_accounts(self) -> dict[Ref, str]:
+        """The documents that have another bank account, with that account."""
+        used = {self.ref: self.invoice.bank_account}
+        used |= {payment.ref: payment.movement.account for payment in self.payments}
+        return {ref: account for ref, account in used.items() if account != self.right_account}
+
     def add(self, payment: Payment) -> None:
         if self.outstanding == ZERO and payment.amount == self.invoice.total:
             self.repeated.append(payment)
         else:
             self.payments.append(payment)
+
+
+@dataclass(frozen=True)
+class Books:
+    """Every movement of the bank, next to what explains it."""
+
+    case: Case
+    accounts: list[Account]  # The oldest invoice first
+    without_invoice: list[Payment]
+    no_invoice_needed: list[Movement]
+    money_in: list[Payment]  # What no credit note explains
+
+    @property
+    def orders(self) -> list[list[Account]]:
+        """The invoices of each order."""
+        orders: dict[str, list[Account]] = {}
+        for account in self.accounts:
+            orders.setdefault(account.invoice.order_number, []).append(account)
+        return list(orders.values())
 
 
 def name_distance(a: str, b: str) -> int:
@@ -188,6 +226,10 @@ def _is_overdue(invoice: Invoice, case: Case) -> bool:
     return invoice.due_date <= case.statement_end
 
 
+def right_tax(invoice: Invoice) -> Decimal:
+    return cents(invoice.subtotal * invoice.tax_rate_pct / 100)
+
+
 def _invoice_errors(account: Account, case: Case) -> list[Error]:
     errors = []
     invoice, me = account.invoice, account.ref
@@ -197,20 +239,17 @@ def _invoice_errors(account: Account, case: Case) -> list[Error]:
     def found(kind, proof, point_at, amount):
         errors.append(Error(kind, frozenset(proof), frozenset(point_at), abs(amount)))
 
-    right_tax = cents(invoice.subtotal * invoice.tax_rate_pct / 100)
-    if invoice.tax != right_tax:
-        found(ErrorType.WRONG_TAX, {me}, {me}, invoice.tax - right_tax)
+    if invoice.tax != right_tax(invoice):
+        found(ErrorType.WRONG_TAX, {me}, {me}, invoice.tax - right_tax(invoice))
 
     if account.lookalike_of:
         real = Ref(DocumentKind.SUPPLIER, account.lookalike_of.id)
         proof = {me, real} | payments
         found(ErrorType.LOOKALIKE_SUPPLIER, proof, {me} | payments, invoice.total)
-    elif account.supplier:
-        used = {payment.movement.account for payment in account.payments} | {invoice.bank_account}
-        if used != {account.supplier.bank_account}:
-            real = Ref(DocumentKind.SUPPLIER, account.supplier.id)
-            proof = {me, real} | payments
-            found(ErrorType.DIFFERENT_BANK_ACCOUNT, proof, {me} | payments, account.paid)
+    elif account.supplier and account.other_accounts:
+        real = Ref(DocumentKind.SUPPLIER, account.supplier.id)
+        proof = {me, real} | payments
+        found(ErrorType.DIFFERENT_BANK_ACCOUNT, proof, {me} | payments, account.paid)
 
     if repeated:
         extra = sum((payment.amount for payment in account.repeated), ZERO)
@@ -242,7 +281,7 @@ def _duplicate_invoices(orders: list[list[Account]]) -> list[Error]:
     return errors
 
 
-def _traps(accounts: list[Account], refunds: list[Payment], case: Case) -> list[Trap]:
+def _traps(accounts: list[Account], case: Case) -> list[Trap]:
     """``accounts`` has only the invoices that do not share their order with another one."""
     traps = []
     # An invoice paid twice is an error, so its payments are not a trap.
@@ -273,15 +312,12 @@ def _traps(accounts: list[Account], refunds: list[Payment], case: Case) -> list[
             refs = [payment.ref for account in (a, b) for payment in account.payments]
             found(TrapType.TWIN_PURCHASES, a.ref, b.ref, *refs)
 
-    left = list(refunds)
-    for note in case.credit_notes:
-        account = next((a for a in settled if _credits(note, a)), None)
-        refund = next((r for r in left if account and _refunds(r, note, account)), None)
-        if account and refund:
-            left.remove(refund)
-            refs = [payment.ref for payment in account.payments]
-            credit = Ref(DocumentKind.CREDIT_NOTE, note.number)
-            found(TrapType.REFUND, account.ref, credit, refund.ref, *refs)
+    for account in settled:
+        for credit in account.credits:
+            if credit.refund:
+                refs = [payment.ref for payment in account.payments]
+                note = Ref(DocumentKind.CREDIT_NOTE, credit.note.number)
+                found(TrapType.REFUND, account.ref, note, credit.refund.ref, *refs)
     return traps
 
 
@@ -299,21 +335,34 @@ def _refunds(refund: Payment, note: CreditNote, account: Account) -> bool:
     )
 
 
-def review(case: Case) -> Findings:
+def reconcile(case: Case) -> Books:
     accounts = [
         _open_account(invoice, case.suppliers)
         for invoice in sorted(case.invoices, key=lambda i: (i.issue_date, i.number))
     ]
-    orders: dict[str, list[Account]] = {}
-    for account in accounts:
-        orders.setdefault(account.invoice.order_number, []).append(account)
+    exempt = [m for m in case.bank if _needs_no_invoice(m, case)]
     movements = [Payment(m) for m in case.bank if not _needs_no_invoice(m, case)]
     left = _match([m for m in movements if m.amount > ZERO], accounts)
-    errors = [error for account in accounts for error in _invoice_errors(account, case)]
-    errors += _duplicate_invoices(list(orders.values()))
-    for payment in left:
+    money_in = [m for m in movements if m.amount < ZERO]
+    for note in case.credit_notes:
+        account = next((a for a in accounts if _credits(note, a)), None)
+        if account:
+            refund = next((m for m in money_in if _refunds(m, note, account)), None)
+            account.credits.append(Credit(note, refund))
+            if refund:
+                money_in.remove(refund)
+    return Books(case, accounts, left, exempt, money_in)
+
+
+def find(books: Books) -> Findings:
+    errors = [error for account in books.accounts for error in _invoice_errors(account, books.case)]
+    errors += _duplicate_invoices(books.orders)
+    for payment in books.without_invoice:
         refs = frozenset({payment.ref})
         errors.append(Error(ErrorType.PAYMENT_WITHOUT_INVOICE, refs, refs, payment.amount))
-    alone = [same_order[0] for same_order in orders.values() if len(same_order) == 1]
-    traps = _traps(alone, [m for m in movements if m.amount < ZERO], case)
-    return Findings(frozenset(errors), frozenset(traps))
+    alone = [same_order[0] for same_order in books.orders if len(same_order) == 1]
+    return Findings(frozenset(errors), frozenset(_traps(alone, books.case)))
+
+
+def review(case: Case) -> Findings:
+    return find(reconcile(case))

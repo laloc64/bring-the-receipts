@@ -10,8 +10,10 @@ from datetime import date
 from decimal import Decimal
 
 from bring_the_receipts.models import (
+    Accusation,
     Case,
     CreditNote,
+    ErrorType,
     Invoice,
     Line,
     Movement,
@@ -53,6 +55,7 @@ ERROR_TYPES = {
 # In a case with PDF files, these CSV files are private until the answers are revealed.
 REPLACED_BY_PDF = ("bank.csv", "credit_notes.csv", "invoice_lines.csv", "invoices.csv")
 BANK_PDF = "bank-statement.pdf"
+DATA_FILES = ("case.json", "suppliers.csv", *REPLACED_BY_PDF)
 
 INVOICE_COLUMNS = [
     "invoice_number",
@@ -273,3 +276,28 @@ def read_case(files: dict[str, bytes]) -> Case:
             for row in _from_csv(files["bank.csv"])
         ),
     )
+
+
+def read_accusations(content: bytes) -> tuple[str, list[Accusation]]:
+    """Read the file of a player: the name of the case and the accusations.
+
+    A ``ValueError`` says what is wrong in the file. If a document is not in the case, the judge
+    says it.
+    """
+    # Some editors of Windows add a mark at the start of the file.
+    data = json.loads(content.decode("utf-8-sig"))
+    if not isinstance(data, dict) or not isinstance(data.get("accusations"), list):
+        raise ValueError('it needs "case_id" and a list of "accusations"')
+    accusations = []
+    for position, item in enumerate(data["accusations"], 1):
+        kind = item.get("type") if isinstance(item, dict) else None
+        if kind not in list(ErrorType):
+            types = ", ".join(ErrorType)
+            raise ValueError(f'accusation {position} needs a "type" that is one of: {types}')
+        documents = item.get("documents")
+        if not isinstance(documents, list) or not documents:
+            raise ValueError(f'accusation {position} needs a list of "documents"')
+        if not all(isinstance(number, str) for number in documents):
+            raise ValueError(f'the "documents" of accusation {position} must be between quotes')
+        accusations.append(Accusation(ErrorType(kind), tuple(dict.fromkeys(documents))))
+    return str(data.get("case_id")), accusations

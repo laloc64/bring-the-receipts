@@ -12,11 +12,32 @@ import hashlib
 import json
 import re
 import secrets
+from decimal import Decimal
 from pathlib import Path
 
-from bring_the_receipts.documents import REPLACED_BY_PDF, pdf_names, to_json, write_case
+from bring_the_receipts.documents import (
+    BANK_PDF,
+    DATA_FILES,
+    REPLACED_BY_PDF,
+    pdf_names,
+    read_accusations,
+    read_case,
+    to_json,
+    write_case,
+)
 from bring_the_receipts.generator import GENERATOR_VERSION, Generated, generate
-from bring_the_receipts.models import Case, Ref, Size
+from bring_the_receipts.models import (
+    Accusation,
+    Case,
+    DocumentKind,
+    Error,
+    ErrorType,
+    Findings,
+    Ref,
+    Size,
+    Trap,
+    TrapType,
+)
 from bring_the_receipts.rng import Rng
 
 CASES, PRIVATE, REVEALED = "cases", "private", "revealed"
@@ -78,6 +99,27 @@ def write_answers(
     if private is not None:
         data["private_sha256"] = private
     return to_json(data)
+
+
+def read_answers(content: bytes) -> Findings:
+    """Read the errors and the traps of ``answers.json`` again."""
+    data = json.loads(content)
+
+    def refs(found: list[dict[str, str]]) -> frozenset[Ref]:
+        return frozenset(Ref(DocumentKind(ref["document"]), ref["id"]) for ref in found)
+
+    return Findings(
+        frozenset(
+            Error(
+                ErrorType(error["type"]),
+                refs(error["proof"]),
+                refs(error["point_at_any_of"]),
+                Decimal(error["money_at_stake"]),
+            )
+            for error in data["errors"]
+        ),
+        frozenset(Trap(TrapType(trap["type"]), refs(trap["proof"])) for trap in data["traps"]),
+    )
 
 
 def _draw(case: Case, seed: str) -> dict[str, bytes]:
@@ -217,3 +259,39 @@ def verify(root: Path, case_id: str) -> bool:
     if write_answers(made, data["seed"], clean, hashes, private) != answers:
         raise Problem("The seal is right, but the seed creates other answers.")
     return private is not None
+
+
+def open_case(root: Path, case_id: str) -> tuple[Case, Findings | None]:
+    """Read the data of a case, and its answers only if they are revealed.
+
+    Before that, this takes from private/ only the data of the PDF files, never the answers. So it
+    cannot know if someone changed that data: their SHA-256 are with the answers.
+    """
+    _check_id(case_id)
+    answers, folder = None, PRIVATE
+    if (root / REVEALED / case_id).exists():
+        answers, folder = read_answers(_check_seal(root, case_id, REVEALED)[ANSWERS]), REVEALED
+    public, data = root / CASES / case_id, root / folder / case_id
+    replaced = REPLACED_BY_PDF if (public / BANK_PDF).exists() else ()
+    if replaced and not data.exists():
+        raise Problem(
+            f"{case_id} has PDF files, and their data is not here. Before it is revealed, only "
+            "its author can judge it."
+        )
+    files = {name: _read((data if name in replaced else public) / name) for name in DATA_FILES}
+    try:
+        return read_case(files), answers
+    except (ArithmeticError, LookupError, TypeError, ValueError):
+        raise Problem(
+            f"The files of {case_id} cannot be read. Did another program save them?"
+        ) from None
+
+
+def open_accusations(path: Path, case_id: str) -> list[Accusation]:
+    try:
+        accused, accusations = read_accusations(_read(path))
+    except (OSError, ValueError) as error:
+        raise Problem(f"{path} cannot be read: {error}.") from None
+    if accused != case_id:
+        raise Problem(f'The "case_id" of {path} is not {case_id}.')
+    return accusations

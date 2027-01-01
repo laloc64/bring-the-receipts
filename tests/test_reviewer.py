@@ -58,8 +58,8 @@ def moved(when, text, amount, account=PAPER.bank_account):
     return Movement("", day(when), text, account, D(amount), D("0.00"))
 
 
-def check(invoices, bank, credit_notes=()):
-    """Review a case of March 2026 whose bank statement ends on April 20."""
+def case_of(invoices, bank, credit_notes=()):
+    """A case of March 2026 whose bank statement ends on April 20."""
     case = Case(
         id="small-00000000",
         generator_version=1,
@@ -84,7 +84,11 @@ def check(invoices, bank, credit_notes=()):
         bank=tuple(replace(m, operation_number=f"OP-{i}") for i, m in enumerate(bank, 101)),
     )
     # Through the files, as the player gets them.
-    findings = review(read_case(write_case(case)))
+    return read_case(write_case(case))
+
+
+def check(*documents):
+    findings = review(case_of(*documents))
     return set(findings.errors), set(findings.traps)
 
 

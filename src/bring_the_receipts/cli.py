@@ -8,12 +8,15 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from bring_the_receipts import store
-from bring_the_receipts.models import Size
+from bring_the_receipts.judge import Judge
+from bring_the_receipts.models import Findings, Size
+from bring_the_receipts.phrases import LANGUAGES
+from bring_the_receipts.report import explained, judged
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="receipts", description="Create accounting cases with hidden errors."
+        prog="receipts", description="Accounting cases with hidden errors, and their judge."
     )
     parser.add_argument(
         "--folder", type=Path, default=Path("."), help="where cases/ is (default: this folder)"
@@ -33,9 +36,24 @@ def _parser() -> argparse.ArgumentParser:
     for name, text in (
         ("reveal", "publish the answers of a case and check its seal"),
         ("verify", "check a revealed case and create it again from its seed"),
+        ("judge", "say if the documents of a case prove some accusations"),
+        ("explain", "tell every error and every trap of a revealed case"),
     ):
-        commands.add_parser(name, help=text).add_argument("case", help="such as small-0123abcd")
+        command = commands.add_parser(name, help=text)
+        command.add_argument("case", help="such as small-0123abcd")
+        if name == "judge":
+            command.add_argument("accusations", type=Path, help="a JSON file: see the README")
+        if name in ("judge", "explain"):
+            command.add_argument("--lang", choices=LANGUAGES, default="en", help="default: en")
     return parser
+
+
+def _open(root: Path, case_id: str) -> tuple[Judge, Findings | None]:
+    case, answers = store.open_case(root, case_id)
+    judge = Judge(case)
+    if answers is not None and judge.findings != answers:
+        raise store.Problem(f"{case_id} has other answers than the ones of this judge.")
+    return judge, answers
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -48,6 +66,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Its answers are in {store.PRIVATE}/. Do not open them before you play.")
         elif args.command == "reveal":
             print(f"The seal is right. Answers: {store.reveal(root, args.case)}")
+        elif args.command == "judge":
+            judge, answers = _open(root, args.case)
+            accusations = store.open_accusations(args.accusations, args.case)
+            print(*judged(judge, accusations, answers, args.lang), sep="\n")
+        elif args.command == "explain":
+            judge, answers = _open(root, args.case)
+            if answers is None:
+                raise store.Problem(f"{args.case} is not revealed yet.")
+            print(*explained(judge, answers, args.lang), sep="\n")
         else:
             has_pdf = store.verify(root, args.case)
             print("The seal is right, and the seed creates exactly the same case and answers.")

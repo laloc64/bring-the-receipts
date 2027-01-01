@@ -184,6 +184,14 @@ class Trap:
 
 
 @dataclass(frozen=True)
+class Accusation:
+    """What a player says. ``documents`` has the numbers printed on them."""
+
+    type: ErrorType
+    documents: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Findings:
     errors: frozenset[Error] = field(default_factory=frozenset)
     traps: frozenset[Trap] = field(default_factory=frozenset)

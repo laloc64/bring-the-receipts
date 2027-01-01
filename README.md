@@ -2,7 +2,7 @@
 
 An accounting detective that cannot accuse without proof. It will compare the invoices of a company with the payments of its bank and find the errors.
 
-> **Under construction.** Today you can create cases, seal their answers, reveal them and verify them. The detective and the game do not exist yet.
+> **Under construction.** Today you can create cases, seal their answers, reveal them and verify them. A judge says if the documents prove an accusation. The detective and the game do not exist yet.
 
 A case is a month of invented invoices and bank movements, with hidden errors and with traps that only look like errors. Creating one uses no AI and no internet.
 
@@ -13,7 +13,7 @@ A case is a month of invented invoices and bank movements, with hidden errors an
 1. Read the rules in [`case.json`](cases/small-f7adda35/case.json), and the approved suppliers in [`suppliers.csv`](cases/small-f7adda35/suppliers.csv).
 2. Open the PDF files: compare the invoices and the credit notes with the bank statement.
 3. Write down each error you find, with the documents that prove it. Some things only look like errors.
-4. Only then, compare your list with `answers.json` in [`revealed/small-f7adda35`](revealed/small-f7adda35). **It has all the answers, so do not open it before.**
+4. Only then, compare your list with `answers.json` in [`revealed/small-f7adda35`](revealed/small-f7adda35). **It has all the answers, so do not open it before.** With Python, [the judge](#the-judge) can do it for you and give you a score. Use it at the end too, because it shows the errors that you missed.
 
 The seal of this case was pushed in a commit before the one of its answers.
 
@@ -84,6 +84,37 @@ Each order is invoiced only once, so the order number tells a duplicate invoice 
 
 Before a case is saved, ordinary code reads its files, without the answers, and must find exactly the errors and traps that were hidden. If it does not, the generator tries another combination, always the same one for the same seed.
 
+## The judge
+
+Nobody can accuse without proof. Write your accusations in a JSON file, with the type of error and the numbers printed on the documents:
+
+```json
+{
+  "case_id": "small-0123abcd",
+  "accusations": [
+    {"type": "swapped_digits", "documents": ["AB-1234", "OP-012"]}
+  ]
+}
+```
+
+```
+uv run receipts judge small-0123abcd accusations.json
+```
+
+`case.json` has the names of the nine types. Add `--lang es` to read the verdicts in Spanish.
+
+| Verdict | What it means |
+|---|---|
+| Proven | The documents prove it. The judge shows which ones, the numbers that it compared and the money at stake |
+| Wrong type | There is a problem, but of another type. It does not say which one |
+| Not proven | It says why the documents are right. If it is a trap, it explains it |
+
+An accusation can also have the other documents of the same invoice: its payments, its credit note, its refund and its supplier. If a document is of another invoice, the judge says only that they do not go together.
+
+The judge is ordinary code, with no AI and no internet, and uses the same rules that check each new case. Before the reveal, it does not open the answers and never says how many errors are left.
+
+When the case is revealed, `judge` also gives a score. Each error found adds a point, and each false accusation and each wrong type takes one away, in separate lines. To accuse the same thing twice counts once. It also shows the errors that were not found and how much money was. `receipts explain small-0123abcd` tells every error and every trap of a revealed case.
+
 ## The seal
 
 The answers go to `private/`, which Git ignores, with a salt. The case has only the SHA-256 of both, so the author cannot change the answers later. **If you delete `private/`, a sealed case can never be revealed.**
@@ -109,6 +140,8 @@ The seal proves that the answers did not change. It does not prove when the case
 - Every company, invoice and bank account is invented. The accounts start with `FAKE-`.
 - The cases are simpler than real accounting: one currency, one tax rate, and one approved account per supplier.
 - `verify` does not prove that a PDF shows the data of its CSV file. After `reveal`, anyone can compare them.
+- Before the reveal, the judge cannot know if someone changed the data of the PDF files in `private/`, because its SHA-256 is with the answers. `reveal` checks it.
+- The judge does not remember the accusations. Before the reveal anyone can try as many as they want, and the score counts only the ones in the file.
 
 ## Development
 

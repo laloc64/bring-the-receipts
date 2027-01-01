@@ -4,7 +4,7 @@ Code, tests and docs are written in English. The project is `bring-the-receipts`
 
 ## Non-negotiable rules
 
-- NEVER open, read, list, search or print `private/`: it has the answers of cases that someone is playing. Do not run the reviewer on a sealed case, or give hints about it, before it is revealed. To study a case, create one with `--seed` in a temporary folder with `--folder`.
+- NEVER open, read, list, search or print `private/`: it has the answers of cases that someone is playing. Do not run the reviewer or `receipts judge` on a sealed case, or give hints about it, before it is revealed. To study a case, create one with `--seed` in a temporary folder with `--folder`.
 - The tests use only temporary folders, never `cases/`, `private/` or `revealed/` of the project.
 - Never commit `private/`. `.githooks/pre-commit` stops it: turn it on once with `git config core.hooksPath .githooks`.
 - All math with amounts uses `decimal.Decimal`, never `float`.
@@ -16,7 +16,12 @@ Code, tests and docs are written in English. The project is `bring-the-receipts`
 - The same seed gives the same bytes on every system and version of Python. Take every random choice from `rng.py`, never from `random`, and never depend on the order of a set, the locale or today's date.
 - If the same seed gives other files, add 1 to `GENERATOR_VERSION` and add the new hashes to `KNOWN` in `tests/test_store.py`. This includes the texts of `case.json` and the format of `answers.json`.
 - `models.py` has the data of a case, and `documents.py` is the only module that knows the format of its data files. With `--pdf`, `pdf.py` draws the invoices, the credit notes and the bank statement, and their CSV files (`REPLACED_BY_PDF`) stay in `private/` until `reveal`. A `Ref` names a document by its kind and id, never by its file.
-- `reviewer.py` gets only a `Case` read again from its files. Never give it the answers or the drafts of the generator.
+- `reviewer.py` gets only a `Case` read again from its files. Never give it the answers or the drafts of the generator. `reconcile` puts each movement next to what explains it, and `find` looks for errors and traps there.
+- `judge.py` gets only a `Case` too. Its rules are the ones of `reviewer.py` and its sentences are in `phrases.py`: never write a rule or a text in it. `report.py` writes what the commands print.
+- A verdict is never a clue. Documents that do not go together get only that sentence. Documents that cannot prove a type by themselves, such as a supplier, or a payment when the tax is accused, always get the same sentence, with or without an error. A `Verdict` has only what the player can see.
+- The payments, the credit note, the refund and the supplier of an invoice never spoil an accusation about it, and the proof shows only the documents that are needed. A document of another invoice spoils it.
+- `judge` takes from `private/` only the files in `REPLACED_BY_PDF`, never `answers.json` or `salt.txt`. The score and `explain` need `revealed/`, and check its seal first. The score counts wrong types apart from false accusations.
+- Every sentence is in English and in Spanish, short, for people who do not know accounting. `SENTENCES` in `tests/test_judge.py` has an example of each one.
 - The generator hides everything in drafts, and `finish` sorts and numbers them at the end: invoices, orders and bank operations. Nothing in the case can say where an error is, how many there are, or if the case is `--clean`.
 - `RULES` in `documents.py` is the law of the game: each order is invoiced only once, and sales, wages, bank fees and the day of a movement are never an error. The reviewer never accuses what the rules allow. If a rule changes, change both.
 - The trap of two equal purchases and the error of a duplicate invoice come from the same function, `add_equal_invoices`. Only the order number tells them apart: never add another difference.
