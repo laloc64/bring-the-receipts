@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
+from typing import NamedTuple
 
 CENT = Decimal("0.01")
 
@@ -16,6 +17,7 @@ def cents(amount: Decimal) -> Decimal:
 
 
 class Size(StrEnum):
+    TINY = "tiny"
     SMALL = "small"
     LARGE = "large"
 
@@ -51,6 +53,26 @@ ALSO_ACCEPTED: dict[ErrorType, tuple[ErrorType, ...]] = {
     ErrorType.DUPLICATE_INVOICE: (ErrorType.DUPLICATE_PAYMENT,),
     # The false supplier is also paid in an account that is not the registered one.
     ErrorType.LOOKALIKE_SUPPLIER: (ErrorType.DIFFERENT_BANK_ACCOUNT,),
+}
+
+
+class Needed(NamedTuple):
+    invoices: int
+    payments: int
+
+
+# The fewest documents that an accusation of each type has to show.
+LEAST_PROOF: dict[ErrorType, Needed] = {
+    ErrorType.DUPLICATE_PAYMENT: Needed(0, 2),
+    ErrorType.DUPLICATE_INVOICE: Needed(2, 0),
+    ErrorType.WRONG_AMOUNT: Needed(1, 1),
+    ErrorType.SWAPPED_DIGITS: Needed(1, 1),
+    ErrorType.PAYMENT_WITHOUT_INVOICE: Needed(0, 1),
+    ErrorType.UNPAID_INVOICE: Needed(1, 0),
+    # The payment shows where the money went, and the invoice says whose it was.
+    ErrorType.DIFFERENT_BANK_ACCOUNT: Needed(1, 1),
+    ErrorType.LOOKALIKE_SUPPLIER: Needed(1, 0),
+    ErrorType.WRONG_TAX: Needed(1, 0),
 }
 
 

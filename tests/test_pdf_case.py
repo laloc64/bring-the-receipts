@@ -96,6 +96,18 @@ def test_the_bank_statement(practice):
     assert f"{case.bank[-1].balance:,.2f}" in pages[-1]
 
 
+def test_a_tiny_case(tmp_path):
+    """Six invoices, and a bank statement of only one page."""
+    case_id = store.create(tmp_path, Size.TINY, "pdf", pdf=True)
+    names = {path.name for path in (tmp_path / "cases" / case_id).glob("*.pdf")}
+    assert names == {"bank-statement.pdf", *(f"invoice-{i:03}.pdf" for i in range(1, 7))}
+    for seed in range(40):
+        case = generate(str(seed), Size.TINY, "tiny-0").case
+        (page,) = texts_of(pdf.draw_statement(case))
+        assert "Page 1 of 1" in page
+        assert re.findall(r"OP-\d{3}", page) == [m.operation_number for m in case.bank]
+
+
 def test_every_document_has_the_same_metadata(practice):
     root, case_id = practice
     seen = []

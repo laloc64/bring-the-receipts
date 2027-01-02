@@ -19,6 +19,8 @@ KNOWN = {
         (Size.LARGE, True): "1589c0effb23689a1202dea6390a3cddc756e627d3095fb0c4d0fa2a0fa586de",
     },
     2: {
+        (Size.TINY, False): "123e9dab550bb5615e8c1aa02311f1f67dbaf47fe66fe9bda53d0293ff3e2c55",
+        (Size.TINY, True): "a176a93be17fa2825fae8ec4ad6c21cc4bb01cff4abf815254e2992ed6dbf211",
         (Size.SMALL, False): "0ce37d294f8ad049349a5c1dd4ab510d9d85cb3a5545ccab0cbc13954ae14b06",
         (Size.SMALL, True): "7014dba8afffb9e50ae3087e851808f295857f2d2e0987e494cd86fb143c79fd",
         (Size.LARGE, False): "ec028ef0f9ae37c4f2c66bb4c82de197c3112ba3f7c9e7c728f38f9818fffc97",
@@ -142,7 +144,16 @@ def test_a_case_says_what_is_never_an_error(tmp_path, sealed):
     assert len(about["error_types"]) == 9
 
 
-@pytest.mark.parametrize("origin", [["--sealed"], ["--seed", "7"], ["--seed", "7", "--clean"]])
+@pytest.mark.parametrize(
+    "origin",
+    [
+        ["--sealed"],
+        ["--seed", "7"],
+        ["--seed", "7", "--clean"],
+        ["--sealed", "--size", "tiny"],
+        ["--seed", "7", "--size", "large"],
+    ],
+)
 def test_reveal_and_verify(tmp_path, capsys, origin):
     assert main(["new", *origin]) == 0
     (folder,) = (tmp_path / "cases").iterdir()

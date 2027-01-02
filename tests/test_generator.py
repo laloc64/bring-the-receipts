@@ -17,7 +17,7 @@ from bring_the_receipts.names import STRANGERS, SUPPLIERS
 from bring_the_receipts.reviewer import name_distance, review
 from bring_the_receipts.rng import Rng
 
-SEEDS = {Size.SMALL: 200, Size.LARGE: 60}
+SEEDS = {Size.TINY: 200, Size.SMALL: 200, Size.LARGE: 60}
 
 
 @pytest.fixture(scope="module", params=[(s, c) for s in Size for c in (False, True)], ids=str)
@@ -29,7 +29,11 @@ def batch(request):
 
 def test_the_sizes(batch):
     size, clean, batch_cases = batch
-    limits = {Size.SMALL: ((14, 18), (3, 4), (2, 2)), Size.LARGE: ((50, 60), (9, 12), (4, 6))}
+    limits = {
+        Size.TINY: ((6, 6), (3, 3), (1, 1)),
+        Size.SMALL: ((14, 18), (3, 4), (2, 2)),
+        Size.LARGE: ((50, 60), (9, 12), (4, 6)),
+    }
     invoices, errors, traps = limits[size]
     for made in batch_cases:
         assert invoices[0] <= len(made.case.invoices) <= invoices[1]
@@ -43,6 +47,7 @@ def test_the_sizes(batch):
 
 
 def test_half_of_the_invoices_are_normal(batch):
+    """In a tiny case there is not always room for that: at least two of the six."""
     for made in batch[2]:
         special = {
             ref
@@ -50,7 +55,8 @@ def test_half_of_the_invoices_are_normal(batch):
             for ref in finding.proof
             if ref.kind is DocumentKind.INVOICE
         }
-        assert len(special) * 2 <= len(made.case.invoices)
+        normal = len(made.case.invoices) - len(special)
+        assert normal >= (2 if batch[0] is Size.TINY else len(special))
 
 
 def test_the_reviewer_finds_exactly_what_is_hidden(batch):
@@ -223,6 +229,22 @@ def test_every_kind_appears_in_the_small_cases():
     assert {e.type for m in made for e in m.answers.errors} == set(ErrorType)
     assert {t.type for m in made for t in m.answers.traps} == set(TrapType)
     assert set(ERROR_TYPES) == set(ErrorType)
+
+
+def test_the_tiny_cases_are_for_people_who_do_not_know_accounting():
+    made = [generate(str(seed), Size.TINY, "tiny-0") for seed in range(60)]
+    assert {e.type for m in made for e in m.answers.errors} == {
+        "swapped_digits",
+        "wrong_amount",
+        "duplicate_payment",
+        "payment_without_invoice",
+        "different_bank_account",
+        "lookalike_supplier",
+    }
+    assert {t.type for m in made for t in m.answers.traps} == {"split_payment"}
+    for one in made:
+        assert len({error.type for error in one.answers.errors}) == 3
+        assert not one.case.credit_notes
 
 
 def test_the_real_names_are_not_almost_equal():

@@ -1,6 +1,7 @@
 """The commands ``judge`` and ``explain``: what they read, and what they say before the reveal."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from bring_the_receipts import store
 from bring_the_receipts.cli import main
 from bring_the_receipts.documents import BANK_PDF, REPLACED_BY_PDF
 from bring_the_receipts.generator import generate
-from bring_the_receipts.models import ErrorType, Size
+from bring_the_receipts.models import DocumentKind, ErrorType, Size
 
 ANSWERS = ("answers.json", "salt.txt")
 
@@ -81,6 +82,8 @@ def test_explain_waits_for_the_reveal(capsys, case_id, answers):
         out = capsys.readouterr().out
         findings = (*answers.errors, *answers.traps)
         assert out.count(label) == len(findings)
+        # The amounts are like the ones of the invoices: 1,725.98.
+        assert re.search(r"\b\d,\d{3}\.\d\d\b", out) and not re.search(r"\d{4}\.\d\d\b", out)
         for found in findings:
             assert all(ref.id in out for ref in found.proof)
 
@@ -88,12 +91,18 @@ def test_explain_waits_for_the_reveal(capsys, case_id, answers):
 def test_the_score_of_a_revealed_case(capsys, case_id, answers):
     swapped = {ErrorType.SWAPPED_DIGITS, ErrorType.WRONG_AMOUNT}
     first, *missed = sorted(answers.errors, key=lambda error: (error.type in swapped, proof(error)))
-    wrong_type = next(kind for kind in ErrorType if kind not in (first.type, *first.also_accepted))
+    invoice = next(ref.id for ref in first.proof if ref.kind is DocumentKind.INVOICE)
+    wrong_type = next(
+        kind
+        for kind in (ErrorType.WRONG_TAX, ErrorType.UNPAID_INVOICE)
+        if kind not in (first.type, *first.also_accepted)
+    )
     path = write(
         case_id,
         (first.type, *proof(first)),
-        (wrong_type, *proof(first)),
-        ("wrong_tax", "S01"),
+        (wrong_type, invoice),
+        # Without the proof, they are false.
+        ("duplicate_invoice", invoice),
         ("wrong_tax", "S02"),
     )
     assert main(["reveal", case_id]) == 0
@@ -107,7 +116,7 @@ def test_the_score_of_a_revealed_case(capsys, case_id, answers):
         "Acusaciones falsas: 2",
         "Tipo equivocado: 1",
         "Puntos: -2 ",
-        f"Dinero encontrado: {first.money_at_stake} de {total}",
+        f"Dinero encontrado: {first.money_at_stake:,} de {total:,}",
     ):
         assert f"   {line}" in out
     assert out.count("      - ") == len(missed)

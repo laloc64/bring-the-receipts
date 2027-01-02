@@ -4,20 +4,20 @@ The errors and the traps come from ``reviewer.py``, and the sentences are in ``p
 there is no rule of the game and no text.
 
 A verdict must not help to guess, so it never says how many errors are left or which type is right.
-If the documents do not go together, it says only that. Some documents cannot prove an accusation
-by themselves, such as a supplier, or a payment if the tax is accused: they always get the same
-sentence, whether there is an error or not.
+If the documents do not go together, it says only that. If they are not enough for what is accused,
+such as a wrong amount without the payment, it says only what is missing, always in the same way,
+whether there is an error or not.
 """
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
 
 from bring_the_receipts.models import (
+    LEAST_PROOF,
     Accusation,
     Case,
     DocumentKind,
@@ -28,6 +28,7 @@ from bring_the_receipts.models import (
     Trap,
     TrapType,
 )
+from bring_the_receipts.phrases import money
 from bring_the_receipts.reviewer import ZERO, Account, Credit, Payment, find, reconcile, right_tax
 
 AMOUNTS = {ErrorType.WRONG_AMOUNT, ErrorType.SWAPPED_DIGITS}
@@ -121,7 +122,7 @@ def numbers(refs: Iterable[Ref]) -> tuple[str, ...]:
 
 def _amounts(payments: Iterable[Payment]) -> tuple[str, ...]:
     ordered = sorted(payments, key=lambda payment: payment.ref)
-    return tuple(f"{payment.amount:.2f} ({payment.ref.id})" for payment in ordered)
+    return tuple(f"{money(payment.amount)} ({payment.ref.id})" for payment in ordered)
 
 
 def _payment_refs(account: Account) -> frozenset[Ref]:
@@ -146,7 +147,9 @@ class Judge:
         self.case = case
         self.books = reconcile(case)
         self.findings = find(self.books)
-        self.orders = Counter(account.invoice.order_number for account in self.books.accounts)
+        self.money_out = {
+            Ref(DocumentKind.BANK, m.operation_number) for m in case.bank if m.amount < ZERO
+        }
         self.traps: list[Trap] = in_order(self.findings.traps)
         self.refs: dict[str, Ref] = {}
         self.groups: dict[Ref, list[Group]] = {}
@@ -203,6 +206,14 @@ class Judge:
         group = self._group(documents)
         if not group:
             return Verdict(Result.NOT_PROVEN, (phrase("not_together"),)), documents
+        traps = [
+            trap
+            for trap in self.traps
+            if accusation.type in ANSWERED_BY[trap.type] and trap.proof & documents
+        ]
+        about = frozenset().union(*(trap.proof for trap in traps)) or group.documents
+        if missing := self._missing(accusation.type, documents):
+            return Verdict(Result.NOT_PROVEN, (missing,)), about
 
         # The other documents of the same invoice are not needed, but they do no harm.
         problems = [
@@ -216,29 +227,30 @@ class Judge:
                 return Verdict(Result.PROVEN, (self.tell(error),), error), error.proof
         if problems:
             return Verdict(Result.WRONG_TYPE, (phrase("another_type"),)), problems[0].proof
-
-        traps = [
-            trap
-            for trap in self.traps
-            if accusation.type in ANSWERED_BY[trap.type] and trap.proof & documents
-        ]
         reasons = self._why_not(accusation.type, documents, group, traps)
-        about = frozenset().union(*(trap.proof for trap in traps)) or group.documents
         return Verdict(Result.NOT_PROVEN, tuple(reasons)), about
+
+    def _missing(self, kind: ErrorType, documents: frozenset[Ref]) -> Phrase | None:
+        """What the accusation lacks. It never looks for errors, so the answer is not a clue."""
+        needed = LEAST_PROOF[kind]
+        if sum(ref.kind is DocumentKind.INVOICE for ref in documents) < needed.invoices:
+            return phrase("needs_invoice" if needed.invoices == 1 else "needs_two_invoices")
+        # Money that came in is not a payment. But if somebody says that it has no invoice, it is
+        # better to explain what it is.
+        any_movement = kind is ErrorType.PAYMENT_WITHOUT_INVOICE
+        payments = documents if any_movement else documents & self.money_out
+        if sum(ref.kind is DocumentKind.BANK for ref in payments) < needed.payments:
+            return phrase("needs_payment" if needed.payments == 1 else "needs_two_payments")
+        return None
 
     # Why the documents do not prove the accusation
 
     def _why_not(
         self, kind: ErrorType, documents: frozenset[Ref], group: Group, traps: list[Trap]
     ) -> list[Phrase]:
-        kinds = {ref.kind for ref in documents}
-        if kinds == {DocumentKind.SUPPLIER}:
-            return [phrase("supplier_alone")]
         if not group.accounts:
             return [self._without_invoice(documents)]
         paid = [a for a in group.accounts if documents & (_payment_refs(a) | {a.ref})]
-        if kind is ErrorType.WRONG_TAX and paid and DocumentKind.INVOICE not in kinds:
-            return [phrase("tax_is_in_the_invoice")]
         reasons = [self.tell(trap) for trap in traps]
         reasons = reasons or [self._reason(kind, account) for account in paid]
         for account in group.accounts:
@@ -248,14 +260,13 @@ class Judge:
         return [reason for i, reason in enumerate(reasons) if reason not in reasons[:i]]
 
     def _without_invoice(self, documents: frozenset[Ref]) -> Phrase:
+        """Why a movement needs none. The ones that do need it are errors, so they are not here."""
         for movement in self.books.no_invoice_needed:
             number = movement.operation_number
             if Ref(DocumentKind.BANK, number) in documents:
                 return phrase("no_invoice_needed", movement=number, text=movement.description)
-        for payment in self.books.money_in:
-            if payment.ref in documents:
-                return phrase("money_in", movement=payment.ref.id)
-        return phrase("not_enough")
+        (money_in,) = (movement for movement in self.books.money_in if movement.ref in documents)
+        return phrase("money_in", movement=money_in.ref.id)
 
     def _about_credit(self, account: Account, credit: Credit) -> Phrase:
         for trap in self.traps:
@@ -274,10 +285,6 @@ class Judge:
                 rate = str(invoice.tax_rate_pct)
                 values = {"rate": rate, "subtotal": invoice.subtotal, "tax": invoice.tax}
                 return phrase("tax_is_right", invoice=number, **values)
-            case ErrorType.DUPLICATE_PAYMENT if len(payments) == 1 and not account.repeated:
-                return phrase("paid_once", invoice=number, payments=_amounts(payments))
-            case ErrorType.DUPLICATE_INVOICE if self.orders[invoice.order_number] == 1:
-                return phrase("only_invoice", invoice=number, order=invoice.order_number)
             case ErrorType.WRONG_AMOUNT | ErrorType.SWAPPED_DIGITS if settled:
                 return phrase(
                     "amount_is_right", invoice=number, total=invoice.total, payments=paid_by
@@ -304,7 +311,7 @@ class Judge:
             invoices = [account.invoice for account in accounts]
             return phrase(
                 found.type,
-                invoices=tuple(f"{i.number} ({i.total:.2f})" for i in invoices),
+                invoices=tuple(f"{i.number} ({money(i.total)})" for i in invoices),
                 orders=tuple(dict.fromkeys(i.order_number for i in invoices)),
             )
         (account,) = accounts

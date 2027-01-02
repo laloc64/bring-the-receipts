@@ -6,6 +6,7 @@ the position or the number of a document says nothing about it.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -55,9 +56,22 @@ class Plan:
     errors: tuple[int, int]
     traps: tuple[int, int]
     sales: tuple[int, int]
+    error_types: tuple[ErrorType, ...] = tuple(ErrorType)
+    trap_types: tuple[TrapType, ...] = tuple(TrapType)
 
 
+# What anybody can understand without knowing accounting.
+EASY_ERRORS = (
+    ErrorType.DUPLICATE_PAYMENT,
+    ErrorType.WRONG_AMOUNT,
+    ErrorType.SWAPPED_DIGITS,
+    ErrorType.PAYMENT_WITHOUT_INVOICE,
+    ErrorType.DIFFERENT_BANK_ACCOUNT,
+    ErrorType.LOOKALIKE_SUPPLIER,
+)
 PLANS = {
+    # With these sales, the bank statement always fits in one page.
+    Size.TINY: Plan((4, 5), (6, 6), (3, 3), (1, 1), (2, 3), EASY_ERRORS, (TrapType.SPLIT_PAYMENT,)),
     Size.SMALL: Plan((6, 8), (14, 18), (3, 4), (2, 2), (8, 12)),
     Size.LARGE: Plan((18, 20), (50, 60), (9, 12), (4, 6), (25, 35)),
 }
@@ -290,7 +304,7 @@ class Builder:
 
         for _ in range(self.rng.integer(*self.plan.sales)):
             day = self.workday(self.first_day, self.statement_end)
-            low, high = (90000, 480000) if self.size is Size.SMALL else (150000, 690000)
+            low, high = (150000, 690000) if self.size is Size.LARGE else (90000, 480000)
             add(sales, day, self.money(low, high), f"{self.rng.integer(1000, 9999)}")
         wages = self.money(280000, 620000)
         middle = self.first_day.replace(day=15)
@@ -479,7 +493,7 @@ class Builder:
 
     # The whole case
 
-    def choose_kinds(self, kinds: list, count: int) -> list:
+    def choose_kinds(self, kinds: Sequence, count: int) -> list:
         """Every kind once before repeating any."""
         chosen = self.rng.sample(kinds, min(count, len(kinds)))
         return chosen + [self.rng.choice(kinds) for _ in range(count - len(chosen))]
@@ -487,8 +501,10 @@ class Builder:
     def build(self) -> None:
         rng, plan = self.rng, self.plan
         self.add_suppliers()
-        errors = [] if self.clean else self.choose_kinds(list(ErrorType), rng.integer(*plan.errors))
-        traps = self.choose_kinds(list(TrapType), rng.integer(*plan.traps))
+        errors = []
+        if not self.clean:
+            errors = self.choose_kinds(plan.error_types, rng.integer(*plan.errors))
+        traps = self.choose_kinds(plan.trap_types, rng.integer(*plan.traps))
         alone = rng.sample(self.suppliers, len(self.suppliers))
         copied = rng.sample(self.suppliers, len(self.suppliers))
         for kind in errors + traps:
@@ -500,9 +516,10 @@ class Builder:
                 supplier = rng.choice(self.suppliers)
             hide = self.hide_error if isinstance(kind, ErrorType) else self.hide_trap
             hide(kind, supplier)
-        # Every invoice until here hides something: at least as many must be normal.
+        # Every invoice until here hides something: at least as many must be normal. In a tiny case
+        # there is not always room for them, and two or three are normal.
         fewest, most = plan.invoices
-        target = rng.integer(max(fewest, 2 * len(self.invoices)), most)
+        target = rng.integer(max(fewest, min(2 * len(self.invoices), most)), most)
         while len(self.invoices) < target:
             self.pay(self.add_invoice(rng.choice(self.suppliers)))
         self.add_usual_movements()

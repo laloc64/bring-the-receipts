@@ -9,6 +9,12 @@ from decimal import Decimal
 
 LANGUAGES = ("en", "es")
 
+
+def money(amount: Decimal) -> str:
+    """An amount as the invoices print it: 1,725.98."""
+    return f"{amount:,.2f}"
+
+
 PHRASES: dict[str, dict[str, str]] = {
     # Errors
     "duplicate_payment": {
@@ -104,14 +110,6 @@ PHRASES: dict[str, dict[str, str]] = {
         "es": "El impuesto está bien: el {rate}% de {subtotal} es {tax}, como dice la factura "
         "{invoice}.",
     },
-    "paid_once": {
-        "en": "Invoice {invoice} was paid only once: {payments}.",
-        "es": "La factura {invoice} se pagó una sola vez: {payments}.",
-    },
-    "only_invoice": {
-        "en": "Invoice {invoice} is the only one that charges purchase order {order}.",
-        "es": "La factura {invoice} es la única que cobra la orden de compra {order}.",
-    },
     "amount_is_right": {
         "en": "Invoice {invoice} says {total}, and the bank paid the same ({payments}).",
         "es": "La factura {invoice} dice {total}, y el banco pagó lo mismo ({payments}).",
@@ -148,15 +146,21 @@ PHRASES: dict[str, dict[str, str]] = {
         "es": "La nota de crédito {note} descuenta {amount} de la factura {invoice}.",
     },
     # What the judge says without looking if there is an error
-    "supplier_alone": {
-        "en": "The list of suppliers is what everything else is compared with. Point at an invoice "
-        "or at a payment.",
-        "es": "La lista de proveedores es la referencia para comparar todo lo demás. Señala una "
-        "factura o un pago.",
+    "needs_payment": {
+        "en": "The proof is missing. To accuse that, you also need a bank payment.",
+        "es": "Falta la prueba. Para acusar de eso hace falta también un pago del banco.",
     },
-    "tax_is_in_the_invoice": {
-        "en": "The tax is worked out in the invoice. Point at the invoice.",
-        "es": "El impuesto se calcula en la factura. Señala la factura.",
+    "needs_invoice": {
+        "en": "The proof is missing. To accuse that, you also need the invoice.",
+        "es": "Falta la prueba. Para acusar de eso hace falta también la factura.",
+    },
+    "needs_two_payments": {
+        "en": "The proof is missing. To accuse that, you need both payments.",
+        "es": "Falta la prueba. Para acusar de eso hacen falta los dos pagos.",
+    },
+    "needs_two_invoices": {
+        "en": "The proof is missing. To accuse that, you need both invoices.",
+        "es": "Falta la prueba. Para acusar de eso hacen falta las dos facturas.",
     },
     "not_together": {
         "en": "These documents do not go together.",
@@ -238,9 +242,9 @@ MONTHS = {
 
 
 def _write(value: object, language: str) -> str:
-    """A value as a person reads it. The amounts are like the ones of the CSV files."""
+    """A value as a person reads it."""
     if isinstance(value, Decimal):
-        return f"{value:.2f}"
+        return money(value)
     if isinstance(value, date):
         month = MONTHS[language].split()[value.month - 1]
         return DATE[language].format(day=value.day, month=month, year=value.year)

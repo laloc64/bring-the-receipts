@@ -42,7 +42,7 @@ from bring_the_receipts.rng import Rng
 
 CASES, PRIVATE, REVEALED = "cases", "private", "revealed"
 SEAL, ANSWERS, SALT = "seal.txt", "answers.json", "salt.txt"
-CASE_ID = re.compile(r"(small|large)-[0-9a-f]{8}")
+CASE_ID = re.compile(rf"({'|'.join(Size)})-[0-9a-f]{{8}}")
 
 
 class Problem(Exception):

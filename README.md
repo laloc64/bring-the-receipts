@@ -29,6 +29,7 @@ uv run receipts new --seed 42
 |---|---|
 | `--seed TEXT` | A practice case. The same seed always creates the same files |
 | `--sealed` | A case with a secret random seed, which nobody sees until the answers are revealed |
+| `--size tiny` | 6 invoices, 3 errors and 1 trap, only of the types that anyone can see without knowing accounting |
 | `--size small` | 14 to 18 invoices, 3 or 4 errors and 2 traps (default) |
 | `--size large` | 50 to 60 invoices, 9 to 12 errors of all the types and 4 to 6 traps |
 | `--clean` | Traps, but no errors. Only the answers say so |
@@ -59,7 +60,7 @@ uv run --extra pdf receipts new --seed 42 --pdf
 |---|---|
 | `invoice-001.pdf`, `invoice-002.pdf`... | The invoices, in the order of their dates |
 | `credit-note-001.pdf`... | The credit notes |
-| `bank-statement.pdf` | The bank statement, with several pages |
+| `bank-statement.pdf` | The bank statement, with one page in a `tiny` case and several in the others |
 | `case.json`, `suppliers.csv`, `seal.txt` | The same as before |
 
 Each supplier has its own logo, colours and layout, always the same. About one of every four invoices is scanned: tilted, with noise, and sometimes with a stamp or a coffee stain.
@@ -101,19 +102,29 @@ Nobody can accuse without proof. Write your accusations in a JSON file, with the
 uv run receipts judge small-0123abcd accusations.json
 ```
 
-`case.json` has the names of the nine types. Add `--lang es` to read the verdicts in Spanish.
+Add `--lang es` to read the verdicts in Spanish. `case.json` explains the nine types, and each one needs at least these documents:
+
+| Type | Proof |
+|---|---|
+| `wrong_amount`, `swapped_digits`, `different_bank_account` | An invoice and a payment |
+| `duplicate_payment` | Two payments |
+| `duplicate_invoice` | Two invoices |
+| `lookalike_supplier`, `wrong_tax`, `unpaid_invoice` | An invoice |
+| `payment_without_invoice` | A payment |
+
+A refund is not a payment. If something is missing, the judge says only that, whether there is an error or not.
 
 | Verdict | What it means |
 |---|---|
 | Proven | The documents prove it. The judge shows which ones, the numbers that it compared and the money at stake |
 | Wrong type | There is a problem, but of another type. It does not say which one |
-| Not proven | It says why the documents are right. If it is a trap, it explains it |
+| Not proven | The proof is missing, or the documents are right, and it says why. If it is a trap, it explains it |
 
 An accusation can also have the other documents of the same invoice: its payments, its credit note, its refund and its supplier. If a document is of another invoice, the judge says only that they do not go together.
 
 The judge is ordinary code, with no AI and no internet, and uses the same rules that check each new case. Before the reveal, it does not open the answers and never says how many errors are left.
 
-When the case is revealed, `judge` also gives a score. Each error found adds a point, and each false accusation and each wrong type takes one away, in separate lines. To accuse the same thing twice counts once. It also shows the errors that were not found and how much money was. `receipts explain small-0123abcd` tells every error and every trap of a revealed case.
+When the case is revealed, `judge` also gives a score. Each error found adds a point, and each false accusation and each wrong type takes one away, in separate lines. An accusation without its proof is a false one. To accuse the same thing twice counts once. It also shows the errors that were not found and how much money was. `receipts explain small-0123abcd` tells every error and every trap of a revealed case.
 
 ## The seal
 
