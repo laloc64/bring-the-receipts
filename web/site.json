@@ -1,0 +1,23 @@
+{
+  "address": "https://laloc64.github.io/bring-the-receipts/",
+  "repository": "https://github.com/laloc64/bring-the-receipts",
+  "offer": "",
+  "levels": {
+    "easy": {
+      "case": "tiny-6f4c5967",
+      "seal_commit": "ae76e4333b86494e651207efed4132ee11e6cb4d"
+    },
+    "normal": {
+      "case": "small-f7adda35",
+      "seal_commit": "f8be97522365fd817a209007144f7e5468b8340f"
+    },
+    "hard": {
+      "case": "small-382f64aa",
+      "seal_commit": "ae76e4333b86494e651207efed4132ee11e6cb4d"
+    }
+  },
+  "cover": {
+    "case": "small-f7adda35",
+    "invoices": ["BC-8511", "SS-2304"]
+  }
+}

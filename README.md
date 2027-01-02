@@ -2,7 +2,7 @@
 
 An accounting detective that cannot accuse without proof. It will compare the invoices of a company with the payments of its bank and find the errors.
 
-> **Under construction.** Today you can create cases, seal their answers, reveal them and verify them. A judge says if the documents prove an accusation. The detective and the game do not exist yet.
+> **Under construction.** Today you can create cases, seal their answers, reveal them and verify them. A judge says if the documents prove an accusation, and a page lets you play three cases on your computer. The detective does not exist yet.
 
 A case is a month of invented invoices and bank movements, with hidden errors and with traps that only look like errors. Creating one uses no AI and no internet.
 
@@ -18,6 +18,18 @@ A case is a month of invented invoices and bank movements, with hidden errors an
 Play [`tiny-6f4c5967`](cases/tiny-6f4c5967), the easiest case, and [`small-382f64aa`](cases/small-382f64aa) in the same way. Their answers are in `revealed/` too, in the folder with the same name.
 
 The seal of each case was pushed in a commit before the one of its answers.
+
+## Play on a page
+
+Those three cases are also a game with three levels, in English and in Spanish, for a computer or a phone. You see each invoice next to its payment and say if it is right. If it is not, you accuse, and the judge says if you proved it. At the end you open the envelope with the answers, and the page checks its seal.
+
+It is not published yet. This opens it on your computer:
+
+```
+uv run --extra pdf python web/build.py --open
+```
+
+The page uses no AI, no trackers and no JavaScript libraries, and asks nothing to other pages. Your game is saved only in your browser.
 
 ## Create a case
 
@@ -159,13 +171,22 @@ The seal proves that the answers did not change. It does not prove when the case
 ## Development
 
 ```
-uv sync --extra dev --extra pdf
+uv sync --extra dev --extra pdf --extra browser
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest
 ```
 
-The tests never use the network. If [Tesseract](https://tesseract-ocr.github.io/) is installed, one of them checks that it can read the scanned invoices. `python scripts/make_image.py` creates the image of this page. To stop commits that have a secret or the answers of a case, run `git config core.hooksPath .githooks` once. After changing the dependencies in `pyproject.toml`, run `uv lock`.
+The tests never use the network. If [Tesseract](https://tesseract-ocr.github.io/) is installed, one of them checks that it can read the scanned invoices. `python scripts/make_image.py` creates the image of this file. To stop commits that have a secret or the answers of a case, run `git config core.hooksPath .githooks` once. After changing the dependencies in `pyproject.toml`, run `uv lock`.
+
+`python web/build.py` creates the page in `web/dist/`, which Git ignores. It accepts only revealed cases. The page has no rules of its own: Python asks the judge for every accusation that a player can make, and the JavaScript only looks for the answer. All its texts are in `web/texts.json` and its settings in `web/site.json`.
+
+With the `browser` extra, the tests also play the page in the Chrome of your computer. In GitHub they play it in Chromium, Firefox and WebKit, the engine of Safari. To do the same:
+
+```
+uv run playwright install chromium firefox webkit
+BROWSERS="chromium firefox webkit" uv run pytest tests/test_browser.py
+```
 
 ## License
 

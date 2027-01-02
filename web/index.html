@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#ffc72e" />
+    <title>Bring the receipts</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <noscript>
+      <p lang="en">This game needs JavaScript.</p>
+      <p lang="es">Este juego necesita JavaScript.</p>
+    </noscript>
+    <div id="failed" hidden>
+      <p lang="en">The page could not be downloaded. Check your connection and load it again.</p>
+      <p lang="es">No se pudo descargar la página. Revisa tu conexión y vuelve a cargarla.</p>
+    </div>
+    <div id="app"></div>
+    <p id="announcer" role="status"></p>
+  </body>
+</html>

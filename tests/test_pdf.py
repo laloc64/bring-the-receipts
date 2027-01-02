@@ -11,6 +11,7 @@ from decimal import Decimal as D
 
 import pytest
 
+from bring_the_receipts import spanish
 from bring_the_receipts.generator import generate
 from bring_the_receipts.models import CreditNote, Invoice, Line, Size
 from bring_the_receipts.names import CATALOGS, COMPANIES, SUPPLIERS
@@ -52,10 +53,11 @@ def invoice(**changes):
     return replace(made, **changes)
 
 
-def longest_invoice():
+def longest_invoice(say=str):
     """The longest supplier, with one more letter as a false one could have, and three lines."""
     texts = [text for lines in CATALOGS.values() for text, _, _ in lines]
-    lines = [Line(t, 12, D("284.00"), D("3408.00")) for t in sorted(texts, key=len)[-3:]]
+    longest = sorted(texts, key=lambda text: len(say(text)))[-3:]
+    lines = [Line(text, 12, D("284.00"), D("3408.00")) for text in longest]
     name = max((name for name, _ in SUPPLIERS), key=len)
     return invoice(
         number="WWW-9999",
@@ -69,9 +71,9 @@ def longest_invoice():
     )
 
 
-def draw(document, layout, company="Marrowby Kitchens Ltd"):
-    make = pdf.invoice_sheet if isinstance(document, Invoice) else pdf.credit_note_sheet
-    return pdf.draw_sheet(make(document, company, pdf.STYLES[layout]), brand_with(layout))
+def draw(document, layout, company="Marrowby Kitchens Ltd", language="en"):
+    sheet = pdf.sheet_of(document, company, pdf.STYLES[layout], language)
+    return pdf.draw_sheet(sheet, brand_with(layout))
 
 
 def texts_of(content):
@@ -160,16 +162,18 @@ def test_no_date_or_amount_can_be_read_in_two_ways():
 # Everything can be seen
 
 
+LONGEST_NOTE = CreditNote(
+    "CN-001", longest_invoice().supplier_name, "WWW-9999", date(2026, 9, 28),
+    "Part of the order was cancelled", D("10224.00"), D("766.80"), D("10990.80"),
+)  # fmt: skip
+
+
 @pytest.mark.parametrize("layout", LAYOUTS)
 def test_the_longest_texts_fit(layout):
     company = max(COMPANIES, key=len)
     content, page = draw(longest_invoice(), layout, company)
     assert len(page.texts) > 30
-    note = CreditNote(
-        "CN-001", longest_invoice().supplier_name, "WWW-9999", date(2026, 9, 28),
-        "Part of the order was cancelled", D("10224.00"), D("766.80"), D("10990.80"),
-    )  # fmt: skip
-    draw(note, layout, company)
+    draw(LONGEST_NOTE, layout, company)
     for seed in range(4):
         scanned = scan.scan(content, page, Rng(layout, seed), pdf.new_canvas)
         assert len(scanned) < 400_000
@@ -264,6 +268,46 @@ def test_ocr_reads_the_scanned_invoices(tmp_path, layout):
     text = subprocess.run(command, cwd=tmp_path, capture_output=True, check=True).stdout.decode()
     assert "FHR-4827" in text
     assert "10,990.80" in text
+
+
+# In Spanish
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_the_same_invoice_in_spanish(layout):
+    """Every label and item changes, the dates are short, and the data is the same."""
+    made, style = invoice(), pdf.STYLES[layout]
+    english, other = (pdf.sheet_of(made, "Us Ltd", style, language) for language in ("en", "es"))
+    dates = {style.date(day): spanish.short_date(day) for day in (made.issue_date, made.due_date)}
+    pairs = zip(english.groups()[3:], other.groups()[3:], strict=True)
+    for (label, *values), (translated, *same) in pairs:
+        assert translated == spanish.say(label)
+        assert same in (
+            [dates.get(value, value) for value in values],
+            [spanish.say(value) for value in values if value in spanish.TEXTS],
+        )
+    assert (other.title, other.footer) == (spanish.say(english.title), "Documento ficticio")
+    assert dates[style.date(made.due_date)] == "3 may 2026"
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_the_longest_texts_fit_in_spanish(layout):
+    company = max(COMPANIES, key=len)
+    for document in (longest_invoice(spanish.say), LONGEST_NOTE):
+        _, page = draw(document, layout, company, "es")
+        assert len(page.texts) > 15
+
+
+def test_everything_has_its_text_in_spanish():
+    for lines in CATALOGS.values():
+        for text, _, _ in lines:
+            assert spanish.say(text) != text
+    assert spanish.say("Sales tax (7.5%)") == "Impuesto (7.5 %)"
+    with pytest.raises(KeyError):
+        spanish.say("Something new")
+    for seed in range(40):
+        for movement in generate(str(seed), Size.SMALL, "small-0").case.bank:
+            assert spanish.movement(movement.description) != movement.description
 
 
 # The brands

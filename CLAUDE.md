@@ -5,7 +5,8 @@ Code, tests and docs are written in English. The project is `bring-the-receipts`
 ## Non-negotiable rules
 
 - NEVER open, read, list, search or print `private/`: it has the answers of cases that someone is playing. Do not run the reviewer or `receipts judge` on a sealed case, or give hints about it, before it is revealed. To study a case, create one with `--seed` in a temporary folder with `--folder`.
-- The tests use only temporary folders, never `cases/`, `private/` or `revealed/` of the project.
+- The tests use only temporary folders. Only the tests of the page read `cases/` and `revealed/` of the project, never write there, and only cases that are already revealed. No test reads `private/`: `tests/conftest.py` stops it.
+- Someone is going to play the cases of `web/site.json`. Never tell their errors or traps, or give hints about them, in an answer, a picture, a test, a commit message or the README.
 - Never commit `private/`. `.githooks/pre-commit` stops it: turn it on once with `git config core.hooksPath .githooks`.
 - All math with amounts uses `decimal.Decimal`, never `float`.
 - The generator, the reviewer and the tests use no AI and no network, and the package has no dependencies, except the optional ones of `[pdf]`.
@@ -34,7 +35,19 @@ Code, tests and docs are written in English. The project is `bring-the-receipts`
 - `pdf_check.py` checks each PDF from the PDF itself: every datum next to its label, no text that touches another one, a drawing or the edge, and no mark over a text. Finding a text in the file does not prove that it can be seen. Never skip this check.
 - The logos never have letters, every page says "Fictional document", dates have the month in letters or are ISO, and a scanned page weighs less than 400 KB.
 - `float` is only for positions in the page, in `brands.py`, `pdf.py`, `pdf_check.py` and `scan.py`.
+- `pdf.py` also draws the documents in Spanish, only for the page. Their texts are in `spanish.py`, and their numbers, names and look never change. The PDF files of a case are always in English.
 - The code must run on Windows, macOS and Linux: use `pathlib`, write bytes, and pass `encoding="utf-8"` when opening text files.
+
+## The page
+
+- `web/build.py` creates the page in `web/dist/`, which Git ignores. It refuses a case that is not revealed, so it never reads `private/`. If something is wrong, the page that was there stays.
+- The page never decides what an error is. `page.py` asks `Judge.weigh` for every accusation that a player can make, and the JavaScript only looks for the answer. Never write a rule or a sentence of the judge in `web/`.
+- `game.js` has the moves: a game is plain data, and each function returns another one. `view.js` says what there must be on the screen, `dom.js` changes only what is different, and only `main.js` changes the state and uses the network and the saved games.
+- Every text is in `web/texts.json`, in the two languages and with the same keys, and the code adds it as text, never as HTML. The levels, the address and the link of the offer are only in `web/site.json`. Without a link, the offer is hidden.
+- No JavaScript libraries, no requests to other pages and nothing that Safari 16 does not know. The fonts are in `web/fonts/` with their licenses.
+- A computer shows the whole desk from 1140 px. Everything else has the layout of a phone, from 320 px.
+- The seal is shown before the first move, and the page checks it with the files of the envelope, which are downloaded only when it is opened.
+- `tests/test_browser.py` plays the whole game like a person and compares the numbers with `Judge.score`. If a screen changes, change what it checks, and look at it on a computer and on a phone.
 
 ## Before finishing a change
 

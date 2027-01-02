@@ -103,9 +103,26 @@ def test_a_tiny_case(tmp_path):
     assert names == {"bank-statement.pdf", *(f"invoice-{i:03}.pdf" for i in range(1, 7))}
     for seed in range(40):
         case = generate(str(seed), Size.TINY, "tiny-0").case
-        (page,) = texts_of(pdf.draw_statement(case))
-        assert "Page 1 of 1" in page
-        assert re.findall(r"OP-\d{3}", page) == [m.operation_number for m in case.bank]
+        for language, title in (("en", "Page 1 of 1"), ("es", "Página 1 de 1")):
+            (page,) = texts_of(pdf.draw_statement(case, language))
+            assert title in page
+            assert re.findall(r"OP-\d{3}", page) == [m.operation_number for m in case.bank]
+
+
+def test_the_same_case_in_spanish(practice):
+    """The page shows the sealed documents, or others with the same data and the same look."""
+    root, case_id = practice
+    case = data_of(root, case_id)
+    english, other = (pdf.draw_case(case, Rng("pdf", "pdf"), name) for name in ("en", "es"))
+    sealed = (root / "cases" / case_id).glob("*.pdf")
+    assert english == {path.name: path.read_bytes() for path in sealed}
+    assert other.keys() == english.keys()
+    values = re.compile(r"FAKE[-\w]+|[A-Z]{2,3}-\d+|[\d,]+\.\d\d")
+    for name, content in english.items():
+        one, two = ("\n".join(texts_of(content)) for content in (content, other[name]))
+        assert bool(one) == bool(two)  # The same ones are scanned
+        assert sorted(values.findall(one)) == sorted(values.findall(two))
+        assert not two or ("Documento ficticio" in two and "Fictional document" not in two)
 
 
 def test_every_document_has_the_same_metadata(practice):

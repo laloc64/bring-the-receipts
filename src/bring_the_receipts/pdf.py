@@ -2,15 +2,19 @@
 
 It gets a ``Case``, which has nothing that the player cannot see, and random choices of its own, so
 the look of a document cannot say anything about the errors.
+
+The documents of a case are in English. The page of the game also shows them in Spanish, with the
+same data and the same look: that is only another picture, and it is never sealed.
 """
 
 from __future__ import annotations
 
 import io
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
+from typing import NamedTuple
 
 from reportlab import rl_config
 from reportlab.lib.colors import Color, HexColor, white
@@ -18,6 +22,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
+from bring_the_receipts import spanish
 from bring_the_receipts.brands import Brand, brand_of, draw_logo
 from bring_the_receipts.documents import BANK_PDF, credit_note_pdf, invoice_pdf
 from bring_the_receipts.models import Case, CreditNote, Invoice, Movement
@@ -60,6 +65,21 @@ def short_date(day: date) -> str:
 
 def iso_date(day: date) -> str:
     return day.isoformat()
+
+
+class Words(NamedTuple):
+    """How a language writes what is not in the data."""
+
+    say: Callable[[str], str]
+    movement: Callable[[str], str]
+    short_date: Callable[[date], str]
+    long_date: Callable[[date], str]
+
+
+WORDS = {
+    "en": Words(str, str, short_date, long_date),
+    "es": Words(spanish.say, spanish.movement, spanish.short_date, spanish.short_date),
+}
 
 
 # Always with two decimals, a point before them and commas in the thousands.
@@ -154,12 +174,13 @@ class Sheet:
     totals: tuple[Pair, ...]  # The last one is the total
     account: Pair | None
     note: str
+    footer: str = FOOTER
 
     def groups(self) -> list[tuple[str, ...]]:
         """What the PDF must have: each value next to its own label."""
         pairs = [self.customer, *self.details, *self.totals]
         pairs += [pair for pair in (self.tax_id, self.account) if pair]
-        return [(self.title,), (self.supplier,), (FOOTER,), self.headers, *pairs, *self.rows]
+        return [(self.title,), (self.supplier,), (self.footer,), self.headers, *pairs, *self.rows]
 
 
 def invoice_sheet(invoice: Invoice, company: str, style: Style) -> Sheet:
@@ -214,6 +235,33 @@ def credit_note_sheet(note: CreditNote, company: str, style: Style) -> Sheet:
     )
 
 
+def sheet_of(
+    document: Invoice | CreditNote, company: str, style: Style, language: str = "en"
+) -> Sheet:
+    make = invoice_sheet if isinstance(document, Invoice) else credit_note_sheet
+    if language == "en":
+        return make(document, company, style)
+    say, _, short_day, _ = WORDS[language]
+    sheet = make(document, company, replace(style, date=short_day))
+
+    def pair(found: Pair | None) -> Pair | None:
+        return found and (say(found[0]), found[1])
+
+    return replace(
+        sheet,
+        title=say(sheet.title),
+        tax_id=pair(sheet.tax_id),
+        customer=pair(sheet.customer),
+        details=tuple(map(pair, sheet.details)),
+        headers=tuple(map(say, sheet.headers)),
+        rows=tuple((say(text), *numbers) for text, *numbers in sheet.rows),
+        totals=tuple(map(pair, sheet.totals)),
+        account=pair(sheet.account),
+        note=say(sheet.note),
+        footer=say(sheet.footer),
+    )
+
+
 class Pen:
     """Draws with the vertical position measured from the top of the page."""
 
@@ -265,8 +313,8 @@ class Pen:
     def logo(self, brand: Brand, x, y, size, on_colour=False) -> None:
         draw_logo(self.canvas, brand, x, HEIGHT - y - size, size, on_colour)
 
-    def footer(self, x=WIDTH / 2, color=GREY, extra: str = "") -> None:
-        self.text(x, HEIGHT - 28, FOOTER, 7.5, color=color, align="center")
+    def footer(self, text: str, x=WIDTH / 2) -> None:
+        self.text(x, HEIGHT - 28, text, 7.5, color=GREY, align="center")
 
     def row(self, x0, x1, y, cells: Sequence[str], size=9.5, bold=False, color=INK) -> None:
         """Two columns, or four: the text and its numbers."""
@@ -515,7 +563,7 @@ def draw_sheet(sheet: Sheet, brand: Brand) -> tuple[bytes, Page]:
     family, draw = LAYOUTS[brand.layout]
     pen = Pen(canvas, family)
     draw(pen, brand, sheet)
-    pen.footer(x=362 if brand.layout == "sidebar" else WIDTH / 2)
+    pen.footer(sheet.footer, x=362 if brand.layout == "sidebar" else WIDTH / 2)
     canvas.save()
     pdf = buffer.getvalue()
     (page,) = check_pdf(pdf, sheet.groups())
@@ -561,30 +609,32 @@ def _bank_cells(pen: Pen, y: float, cells: Sequence[str], bold=False, color=INK)
         pen.text(x, y, cell, 8.5, bold, color, "right" if i > 3 else "left")
 
 
-def _movement_cells(movement: Movement) -> tuple[str, ...]:
+def _movement_cells(movement: Movement, words: Words) -> tuple[str, ...]:
     return (
         movement.operation_number,
-        short_date(movement.date),
-        movement.description,
+        words.short_date(movement.date),
+        words.movement(movement.description),
         movement.account,
         signed(movement.amount),
         plain(movement.balance),
     )
 
 
-def draw_statement(case: Case) -> bytes:
+def draw_statement(case: Case, language: str = "en") -> bytes:
     """The bank statement. The balance goes from the end of each page to the start of the next."""
+    words = WORDS[language]
+    say, footer = words.say, words.say(FOOTER)
     rows = list(case.bank)
     parts = [rows[:FIRST_ROWS]]
     parts += [rows[i : i + NEXT_ROWS] for i in range(FIRST_ROWS, len(rows), NEXT_ROWS)]
     closing = rows[-1].balance if rows else case.opening_balance
-    period = f"{long_date(case.first_day)} to {long_date(case.statement_end)}"
+    period = say("{} to {}").format(*map(words.long_date, (case.first_day, case.statement_end)))
     summary = (
-        ("Account holder", case.company),
-        ("Account number", case.company_account),
-        ("Period", period),
-        ("Opening balance", plain(case.opening_balance)),
-        ("Closing balance", plain(closing)),
+        (say("Account holder"), case.company),
+        (say("Account number"), case.company_account),
+        (say("Period"), period),
+        (say("Opening balance"), plain(case.opening_balance)),
+        (say("Closing balance"), plain(closing)),
     )
     buffer = io.BytesIO()
     canvas = new_canvas(buffer)
@@ -595,23 +645,25 @@ def draw_statement(case: Case) -> bytes:
         pen.box(0, 0, WIDTH, 84, BANK_COLOUR)
         _bank_logo(pen, 40, 20, 44)
         pen.text(98, 42, BANK, 18, True, white)
-        pen.text(98, 58, "Business account", 9, color=white)
-        pen.text(555, 40, "Account statement", 13, True, white, "right")
-        pen.text(555, 58, f"Page {number} of {len(parts)}", 9, color=white, align="right")
+        pen.text(98, 58, say("Business account"), 9, color=white)
+        pen.text(555, 40, say("Account statement"), 13, True, white, "right")
+        page_number = say("Page {} of {}").format(number, len(parts))
+        pen.text(555, 58, page_number, 9, color=white, align="right")
         if number == 1:
             for i, pair in enumerate(summary):
                 pen.stacked((40, 230, 390)[i % 3], 112 + 40 * (i // 3), pair, 9.5)
-            pen.text(390, 167, "All amounts are in US dollars (USD)", 8.5, color=GREY)
+            pen.text(390, 167, say("All amounts are in US dollars (USD)"), 8.5, color=GREY)
             y = 204
         else:
             pen.text(40, 108, f"{case.company}, {case.company_account}", 8.5, color=GREY)
-            pen.text(555, 108, "US dollars (USD)", 8.5, color=GREY, align="right")
+            pen.text(555, 108, say("US dollars (USD)"), 8.5, color=GREY, align="right")
             y = 138
         pen.box(32, y - 15, 531, 23, PALE)
-        _bank_cells(pen, y, COLUMNS, True, BANK_COLOUR)
+        _bank_cells(pen, y, tuple(map(say, COLUMNS)), True, BANK_COLOUR)
         y += ROW
-        start = ("Opening balance" if number == 1 else "Balance brought forward", plain(balance))
-        end = "Closing balance" if number == len(parts) else "Balance carried forward"
+        before = say("Opening balance" if number == 1 else "Balance brought forward")
+        start = (before, plain(balance))
+        end = say("Closing balance" if number == len(parts) else "Balance carried forward")
         balance = part[-1].balance if part else balance
         for label, amount, gap in ((*start, 0), (end, plain(balance), ROW * (len(part) + 1))):
             pen.text(160, y + gap, label, 8.5, True)
@@ -620,33 +672,38 @@ def draw_statement(case: Case) -> bytes:
         for movement in part:
             pen.rule(32, 563, y + 8, RULE, 0.5)
             y += ROW
-            _bank_cells(pen, y, _movement_cells(movement))
-            expected.append(_movement_cells(movement))
+            cells = _movement_cells(movement, words)
+            _bank_cells(pen, y, cells)
+            expected.append(cells)
         pen.rule(32, 563, y + 8, BANK_COLOUR, 1)
-        pen.footer()
+        pen.footer(footer)
         canvas.showPage()
     canvas.save()
     pdf = buffer.getvalue()
     pages = check_pdf(pdf, expected)
     for page in pages:
-        if FOOTER not in [text for text, _ in page.texts]:
-            raise Unreadable(f"{FOOTER!r} is missing in a page")
+        if footer not in [text for text, _ in page.texts]:
+            raise Unreadable(f"{footer!r} is missing in a page")
     return pdf
 
 
-def draw_case(case: Case, rng: Rng) -> dict[str, bytes]:
+def draw_case(case: Case, rng: Rng, language: str = "en") -> dict[str, bytes]:
     """Return the PDF files of the case. About one of every four invoices is scanned."""
+    stamp = WORDS[language].say("RECEIVED")
     count = len(case.invoices)
     scanned = set(rng.sample(range(count), (count + 2) // 4))
     files = {}
     for i, invoice in enumerate(case.invoices):
         brand = brand_of(invoice.supplier_name)
-        sheet = invoice_sheet(invoice, case.company, STYLES[brand.layout])
-        pdf, page = draw_sheet(sheet, brand)
-        files[invoice_pdf(i + 1)] = scan(pdf, page, rng, new_canvas) if i in scanned else pdf
+        pdf, page = draw_sheet(
+            sheet_of(invoice, case.company, STYLES[brand.layout], language), brand
+        )
+        if i in scanned:
+            pdf = scan(pdf, page, rng, new_canvas, stamp)
+        files[invoice_pdf(i + 1)] = pdf
     for i, note in enumerate(case.credit_notes, 1):
         brand = brand_of(note.supplier_name)
-        sheet = credit_note_sheet(note, case.company, STYLES[brand.layout])
+        sheet = sheet_of(note, case.company, STYLES[brand.layout], language)
         files[credit_note_pdf(i)], _ = draw_sheet(sheet, brand)
-    files[BANK_PDF] = draw_statement(case)
+    files[BANK_PDF] = draw_statement(case, language)
     return files

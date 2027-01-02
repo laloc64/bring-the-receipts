@@ -70,7 +70,7 @@ PHRASES: dict[str, dict[str, str]] = {
     },
     "wrong_tax": {
         "en": "{rate}% of {subtotal} is {right}, but invoice {invoice} charges {tax} of tax.",
-        "es": "El {rate}% de {subtotal} es {right}, pero la factura {invoice} cobra {tax} de "
+        "es": "El {rate} % de {subtotal} es {right}, pero la factura {invoice} cobra {tax} de "
         "impuesto.",
     },
     # Traps
@@ -107,7 +107,7 @@ PHRASES: dict[str, dict[str, str]] = {
     # Why a document is right
     "tax_is_right": {
         "en": "The tax is right: {rate}% of {subtotal} is {tax}, as invoice {invoice} says.",
-        "es": "El impuesto está bien: el {rate}% de {subtotal} es {tax}, como dice la factura "
+        "es": "El impuesto está bien: el {rate} % de {subtotal} es {tax}, como dice la factura "
         "{invoice}.",
     },
     "amount_is_right": {

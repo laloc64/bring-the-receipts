@@ -194,9 +194,9 @@ class Judge:
         return next((group for group in groups if documents <= group.documents), None)
 
     def decide(self, accusation: Accusation) -> Verdict:
-        return self._decide(accusation)[0]
+        return self.weigh(accusation)[0]
 
-    def _decide(self, accusation: Accusation) -> tuple[Verdict, frozenset]:
+    def weigh(self, accusation: Accusation) -> tuple[Verdict, frozenset]:
         """The verdict and what it is about: to accuse the same thing twice counts only once."""
         cited = frozenset(accusation.documents)
         if unknown := sorted(cited - self.refs.keys()):
@@ -401,7 +401,7 @@ class Judge:
         found: set[Error] = set()
         false, wrong_type = set(), set()
         for accusation in accusations:
-            verdict, about = self._decide(accusation)
+            verdict, about = self.weigh(accusation)
             if verdict.error:
                 found.add(verdict.error)
             elif verdict.result is Result.WRONG_TYPE:

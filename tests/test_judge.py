@@ -306,7 +306,7 @@ SENTENCES = {
         ("wrong_tax", "AP-1", "OP-101"),
         PROVEN,
         "10% of 1,200.00 is 120.00, but invoice AP-1 charges 96.00 of tax.",
-        "El 10% de 1,200.00 es 120.00, pero la factura AP-1 cobra 96.00 de impuesto.",
+        "El 10 % de 1,200.00 es 120.00, pero la factura AP-1 cobra 96.00 de impuesto.",
     ),
     # Traps
     "twin_purchases": (
@@ -360,7 +360,7 @@ SENTENCES = {
         ("wrong_tax", "AP-1", "OP-101"),
         NOT_PROVEN,
         "The tax is right: 10% of 1,200.00 is 120.00, as invoice AP-1 says.",
-        "El impuesto está bien: el 10% de 1,200.00 es 120.00, como dice la factura AP-1.",
+        "El impuesto está bien: el 10 % de 1,200.00 es 120.00, como dice la factura AP-1.",
     ),
     "amount_is_right": (
         (ONE, PAID),

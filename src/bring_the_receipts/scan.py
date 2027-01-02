@@ -22,8 +22,8 @@ STEP = 12
 NewCanvas = Callable[[io.BytesIO], Canvas]
 
 
-def _stamp(rng: Rng, new_canvas: NewCanvas) -> Image.Image:
-    """RECEIVED, without a date: another date could be confused with the ones of the invoice."""
+def _stamp(rng: Rng, new_canvas: NewCanvas, text: str) -> Image.Image:
+    """Without a date: another one could be confused with the ones of the invoice."""
     buffer = io.BytesIO()
     canvas = new_canvas(buffer)
     width, height = STAMP_SIZE
@@ -38,7 +38,7 @@ def _stamp(rng: Rng, new_canvas: NewCanvas) -> Image.Image:
     canvas.setLineWidth(0.8)
     canvas.roundRect(-66, -15, 132, 30, 3)
     canvas.setFont("Helvetica-Bold", 21)
-    canvas.drawCentredString(0, -7.5, "RECEIVED")
+    canvas.drawCentredString(0, -7.5, text)
     canvas.save()
     image = render(buffer.getvalue(), 0, DPI)
     # The ink is lighter in some places.
@@ -123,13 +123,13 @@ def _to_jpeg(image: Image.Image, limit: int) -> bytes:
     raise Unreadable("a scanned page is too big")
 
 
-def scan(pdf: bytes, page: Page, rng: Rng, new_canvas: NewCanvas) -> bytes:
+def scan(pdf: bytes, page: Page, rng: Rng, new_canvas: NewCanvas, stamp: str = "RECEIVED") -> bytes:
     """Tilted, with noise, and sometimes with a stamp or a coffee stain where there is no text."""
     image = render(pdf, 0, DPI)
     taken = [box for _, box in page.texts]
     marks = []
     for percent, size, draw in (
-        (50, STAMP_SIZE, lambda: _stamp(rng, new_canvas)),
+        (50, STAMP_SIZE, lambda: _stamp(rng, new_canvas, stamp)),
         (35, STAIN_SIZE, lambda: _stain(rng)),
     ):
         if rng.chance(percent) and (place := _find_place(size, taken, page, rng)):

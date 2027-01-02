@@ -54,6 +54,30 @@ jobs:
       - name: Test
         run: pytest
 
+  # Real browsers play the page. WebKit is the engine of Safari, the browser of the iPhone.
+  play:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # One test looks for the seals in the commits that published them
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Install
+        run: |
+          python -m pip install -e ".[dev,pdf,browser]"
+          playwright install --with-deps ${{ matrix.browser }}
+      - name: Play
+        run: pytest tests/test_web.py tests/test_browser.py
+        env:
+          BROWSERS: ${{ matrix.browser }}
+
   without-pdf:
     runs-on: ubuntu-latest
     steps:
