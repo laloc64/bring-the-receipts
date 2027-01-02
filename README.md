@@ -15,9 +15,9 @@ A case is a month of invented invoices and bank movements, with hidden errors an
 3. Write down each error you find, with the documents that prove it. Some things only look like errors.
 4. Only then, compare your list with `answers.json` in [`revealed/small-f7adda35`](revealed/small-f7adda35). **It has all the answers, so do not open it before.** With Python, [the judge](#the-judge) can do it for you and give you a score. Use it at the end too, because it shows the errors that you missed.
 
-The seal of this case was pushed in a commit before the one of its answers.
+Play [`tiny-6f4c5967`](cases/tiny-6f4c5967), the easiest case, and [`small-382f64aa`](cases/small-382f64aa) in the same way. Their answers are in `revealed/` too, in the folder with the same name.
 
-Two more cases are still closed: [`tiny-6f4c5967`](cases/tiny-6f4c5967), the easiest one, and [`small-382f64aa`](cases/small-382f64aa). Play them in the same way. Their answers are not published yet, so nobody can read them by mistake.
+The seal of each case was pushed in a commit before the one of its answers.
 
 ## Create a case
 
