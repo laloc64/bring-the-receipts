@@ -1,0 +1,5 @@
+supplier_id,name,tax_id,bank_account,email
+S01,Dunmarrow Stationers,FAKE-TAX-8586,FAKE-0000-9024,billing@dunmarrow.example
+S02,Oakenfjord Furniture,FAKE-TAX-9973,FAKE-0000-2071,billing@oakenfjord.example
+S03,Papyrella Supplies,FAKE-TAX-5328,FAKE-0000-2094,billing@papyrella.example
+S04,Sudsworth Services,FAKE-TAX-2636,FAKE-0000-1552,billing@sudsworth.example

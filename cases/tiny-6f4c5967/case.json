@@ -1,0 +1,57 @@
+{
+  "case_id": "tiny-6f4c5967",
+  "generator_version": 2,
+  "size": "tiny",
+  "sealed": true,
+  "company": {
+    "name": "Brasswhistle Events Ltd",
+    "bank_account": "FAKE-0000-5785"
+  },
+  "currency": "USD",
+  "first_day": "2026-10-01",
+  "last_day": "2026-10-31",
+  "statement_end": "2026-11-20",
+  "opening_balance": "22869.33",
+  "no_invoice_needed": [
+    {
+      "description_starts_with": "CARD SALES",
+      "account": "FAKE-0000-8959",
+      "meaning": "Sales to customers"
+    },
+    {
+      "description_starts_with": "PAYROLL",
+      "account": "FAKE-0000-7891",
+      "meaning": "Wages of the employees"
+    },
+    {
+      "description_starts_with": "BANK FEE",
+      "account": "FAKE-0000-6921",
+      "meaning": "Fees of the bank"
+    }
+  ],
+  "rules": [
+    "The list of suppliers has every approved supplier, with its only approved bank account.",
+    "The case has every invoice received for this month. Before it, nothing was pending.",
+    "Every invoice has the number of its order, and each order is invoiced only once.",
+    "The case has every credit note received. Its money comes back to the bank.",
+    "The bank statement has every movement from first_day to statement_end. Cite each one by its operation number.",
+    "In the bank statement, the account is the other side of the movement: who receives the money if the amount is negative, and who sends it if the amount is positive.",
+    "Every payment needs an invoice, except the movements in no_invoice_needed.",
+    "These are never an error: the sales, the wages and the bank fees of no_invoice_needed, and the day of any movement, such as a weekend, the next month or after the due date.",
+    "An invoice can be paid in parts.",
+    "An invoice that is not fully paid is an error only if its due date is not after statement_end.",
+    "Tax is the subtotal by the tax rate of the invoice, rounded to cents with half a cent up.",
+    "A case can have several errors or none. Accuse only what these documents prove."
+  ],
+  "error_types": {
+    "duplicate_payment": "The same invoice was paid twice.",
+    "duplicate_invoice": "Two invoices charge the same order, and both were paid.",
+    "wrong_amount": "The amount paid is not the total of the invoice.",
+    "swapped_digits": "The amount paid has two neighbouring digits of the total swapped.",
+    "payment_without_invoice": "Nothing in the documents justifies the payment.",
+    "unpaid_invoice": "The invoice is past its due date and has no payment.",
+    "different_bank_account": "An invoice was paid in an account that is not the approved one.",
+    "lookalike_supplier": "The supplier is not approved, but its name is almost that of one.",
+    "wrong_tax": "The tax of the invoice does not match its subtotal and its tax rate."
+  }
+}

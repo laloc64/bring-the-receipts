@@ -1,0 +1,8 @@
+supplier_id,name,tax_id,bank_account,email
+S01,Chairwright Contract,FAKE-TAX-6041,FAKE-0000-1320,billing@chairwright.example
+S02,Copperglen Maintenance,FAKE-TAX-5437,FAKE-0000-9008,billing@copperglen.example
+S03,Hammersedge Trade,FAKE-TAX-5326,FAKE-0000-2353,billing@hammersedge.example
+S04,Ironthistle Hardware,FAKE-TAX-3331,FAKE-0000-7767,billing@ironthistle.example
+S05,Papyrella Supplies,FAKE-TAX-9860,FAKE-0000-6775,billing@papyrella.example
+S06,Parcelwick Express,FAKE-TAX-1661,FAKE-0000-2660,billing@parcelwick.example
+S07,Sudsworth Services,FAKE-TAX-4441,FAKE-0000-9462,billing@sudsworth.example

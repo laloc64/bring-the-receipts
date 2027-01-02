@@ -17,6 +17,8 @@ A case is a month of invented invoices and bank movements, with hidden errors an
 
 The seal of this case was pushed in a commit before the one of its answers.
 
+Two more cases are still closed: [`tiny-6f4c5967`](cases/tiny-6f4c5967), the easiest one, and [`small-382f64aa`](cases/small-382f64aa). Play them in the same way. Their answers are not published yet, so nobody can read them by mistake.
+
 ## Create a case
 
 You need Python 3.11 or later, or [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs it.
